@@ -715,3 +715,70 @@ Commit-Link, kein „Deploy rot", kein FERTIG, main auf dem Squash; 404 bei alle
 fünf Versuchen → Exit 3, Lauf-Link, kein Neustart; roter Lauf → keine
 Wiederholung, kein „von Hand prüfen". Rot-Nachweis gegen die Skripte von main
 vor diesem PR (`FREIGABE_SKRIPT_DIR`): siehe PR-Beschreibung.
+
+## GitHub: 60 Tage ohne Aktivität (Betrieb, 08.12.2026)
+
+**Regel (GitHub).** In einem öffentlichen Repo schaltet GitHub Workflows mit
+Zeitplan (`schedule`) still ab, wenn das Repo 60 Tage lang keine Aktivität
+hatte. Es gibt dann keinen Lauf und keine Fehler-Mail, und die Job-Wache fällt
+mit aus, weil sie selbst ein geplanter Workflow ist. Das gilt, **solange das
+Repo öffentlich ist** (E73, siehe oben), also bis zum Launch 2027.
+
+- **Betroffen sind laut GitHub-Doku** die Workflows mit Zeitplan: `backup.yml`
+  (`23 2 * * *`), `job-wache.yml` (vier Zeiten am Tag) und
+  `restore-woechentlich.yml` (`41 3 * * 1`).
+- **Wo das Banner stand** (Eric, 08.12.2026, 08:42, öffentliche
+  Actions-Ansicht): „This workflow will be disabled soon because there's no
+  recent activity in the repository." stand bei genau diesen drei Workflows.
+  Bei den anderen sechs (deploy, import-plz, import-vg250, lese-diagnose,
+  migrate-production, seed-preview) stand es nicht.
+- **Warnmail:** GitHub schickt etwa 7 Tage vor der Abschaltung eine Mail an
+  den Repo-Inhaber. Sie ist das letzte Netz.
+- **Zurücksetzen:** Ein Commit auf main setzt den Zähler zurück.
+  Anlass: Der letzte Commit auf main war am 15.10.2026; ohne Eingriff wäre
+  die Abschaltung um den 14.12.2026 gefolgt.
+- **Wiederaktivieren:** `gh workflow enable <datei>` bzw. Actions → Workflow
+  → „Enable workflow". Die API dazu ist
+  `PUT repos/<repo>/actions/workflows/<datei>/enable` (Antwort 204).
+- **Die API zeigt die bevorstehende Abschaltung nicht an:** Vor der Messung
+  standen alle Workflows auf `active`, auch die drei mit Banner. Erst nach
+  der Abschaltung steht dort `disabled_inactivity`.
+- **Workflow-Liste immer mit `--paginate` lesen.** Die API führt 49 Einträge,
+  die erste Seite zeigt nur 30. Unter `.github/workflows/` liegen neun
+  Dateien. Die übrigen 40 Einträge gehören zu gelöschten Dateien (ci.yml,
+  pr7-gegenrechnung.yml, tmp-*). GitHub führt sie weiter als `active`; sie
+  werden nicht aufgeräumt (Eric 08.12.2026).
+
+**Messung: Setzt „Workflow aktivieren" an einem noch aktiven Workflow den
+Zähler zurück?** GitHub dokumentiert das nicht. Gemessen am 08.12.2026, vor
+jedem Commit auf main, mit `restore-woechentlich.yml` als Probe und `backup.yml`
+und `job-wache.yml` als unberührter Kontrolle:
+
+1. 08:42: Eric notiert die Banner (siehe oben): backup ja, job-wache ja,
+   restore ja, die übrigen sechs nein.
+2. 08:58:49 CET: `PUT …/restore-woechentlich.yml/enable` → `HTTP/2.0 204 No
+   Content`. Danach `updated_at` von restore-woechentlich
+   `2026-12-08T08:58:50+01:00`; backup (`2026-08-31T16:02:56+02:00`) und
+   job-wache (`2026-10-04T19:18:46+02:00`) unverändert. Der Zustand blieb bei
+   allen `active`. Das geänderte `updated_at` zeigt nur, dass GitHub den
+   Aufruf verbucht hat, nicht, dass der Zähler zurückgesetzt wurde.
+3. 09:53: Eric lädt alle neun Seiten neu. restore-woechentlich: kein Banner
+   mehr (vorher ja). backup und job-wache: Banner steht weiter (Kontrolle).
+   Die übrigen sechs: unverändert ohne Banner.
+
+**Ergebnis: positiv.** `PUT …/enable` an einem aktiven Workflow setzt den
+Inaktivitätszähler zurück; die Kontrollen zeigen, dass nicht etwas anderes
+(Zeit, ein anderer Aufruf) das Banner entfernt hat.
+
+**Sofortmaßnahme** (Eric 08.12.2026): Danach derselbe PUT für die beiden
+Kontrollen, damit die Abschaltung am 14.12. unabhängig vom PR-Zeitpunkt
+abgewendet ist: 11:03:20 CET `backup.yml` → 204, 11:03:21 CET `job-wache.yml`
+→ 204; `updated_at` danach `2026-12-08T11:03:21+01:00` bzw.
+`2026-12-08T11:03:22+01:00`. Ein Abruf der neun öffentlichen Seiten ohne
+Login (11:03:40 CET) fand das Banner auf keiner Seite. Das ist kein Beleg:
+Es fehlt die Gegenprobe, ob die Seite ohne Login das Banner überhaupt zeigt.
+Beweiskräftig ist nur Erics Blick in die Actions-Ansicht.
+
+**Dauerhaft:** Ein Keepalive-Job in `job-wache.yml` aktiviert täglich alle
+Workflows, deren Datei auf main liegt (eigener PR, spätestens Ende Januar
+2027 auf main). Bis dahin hält der Commit dieses Doku-PRs den Zähler.
