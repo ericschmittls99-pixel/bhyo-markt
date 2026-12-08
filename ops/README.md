@@ -16,3 +16,6 @@ freigegeben).
 
 Vormerkung: `archiv_testdaten` per Migration entfernen, Ablaufdatum
 28.10.2026 (E37).
+
+`go-live/checkliste.md` — Punkte, die beim Go-live zu erledigen sind (kein
+SQL; z. B. Keepalive entfernen, sobald das Repo privat ist).
