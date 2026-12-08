@@ -322,13 +322,33 @@ describe("Betriebs-PR 2 (05.10.2026): Laeufe-Wache, krumme Minuten, Label previe
   const restore = readFileSync(new URL("../../../.github/workflows/restore-woechentlich.yml", import.meta.url), "utf8");
   const minuten = (wf: string) => [...wf.matchAll(/cron: "(\d+) /g)].map((m) => Number(m[1]));
 
+  // Seit dem Keepalive (GitHub-60-Tage-Regel, Eric 08.12.2026) hat job-wache.yml
+  // zwei Jobs: "nur lesend" gilt fuer den Job wache, actions: write nur fuer
+  // keepalive — ohne environment, also ohne Zugriff auf die DB-Secrets.
+  const jobAbschnitt = (name: string) => {
+    const m = jobWache.match(new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z][a-z-]*:\\n|$)`));
+    if (!m) throw new Error(`Job ${name} fehlt in job-wache.yml`);
+    return m[1];
+  };
+
   it("job-wache prueft Backup und Restore-Test ueber die GitHub-API, nur lesend, auch nach roter DB-Wache", () => {
-    expect(jobWache).toContain("actions/workflows/backup.yml/runs?status=success");
-    expect(jobWache).toContain("actions/workflows/restore-woechentlich.yml/runs?status=success");
-    expect(jobWache).toMatch(/if: always\(\)\n\s+env:\n\s+GH_TOKEN: \$\{\{ github\.token \}\}/);
-    expect(jobWache).toMatch(/actions: read/);
-    expect(jobWache).toContain("pnpm --filter @bhyo/db laeufe-wache /tmp/backup.json /tmp/restore.json");
-    expect(jobWache).not.toMatch(/actions: write/);
+    const wache = jobAbschnitt("wache");
+    expect(wache).toContain("actions/workflows/backup.yml/runs?status=success");
+    expect(wache).toContain("actions/workflows/restore-woechentlich.yml/runs?status=success");
+    expect(wache).toMatch(/if: always\(\)\n\s+env:\n\s+GH_TOKEN: \$\{\{ github\.token \}\}/);
+    expect(wache).toMatch(/actions: read/);
+    expect(wache).toContain("pnpm --filter @bhyo/db laeufe-wache /tmp/backup.json /tmp/restore.json");
+    expect(wache).not.toMatch(/actions: write/);
+  });
+
+  it("keepalive: actions write nur dort, ohne environment und Secrets, nur erster Cron und Dispatch", () => {
+    const keepalive = jobAbschnitt("keepalive");
+    expect(keepalive).toMatch(/permissions:\n\s+actions: write\n\s+contents: read\n\s+steps:/);
+    expect(keepalive).not.toMatch(/environment:/);
+    expect(keepalive).not.toMatch(/secrets\./);
+    expect(keepalive).toContain("if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 4 * * *'");
+    expect(keepalive).toContain("run: scripts/workflow-keepalive.sh");
+    expect([...jobWache.matchAll(/actions: write/g)]).toHaveLength(1);
   });
 
   it("Backup und Restore-Test laufen auf krummen Minuten; Restore nach dem Backup", () => {
