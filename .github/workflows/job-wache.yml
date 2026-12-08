@@ -1,4 +1,4 @@
-name: job-wache (Verifikations-Job, nur lesen)
+name: job-wache (Verifikations-Job nur lesen; Keepalive aktiviert Workflows)
 
 # AP2.4 PR b (E63), Betrieb 04.10.2026: Mehrfach taeglich pruefen, dass der
 # Verifikations-Job (Cloudflare Cron, 05:00 Berlin) fuer den faelligen
@@ -71,3 +71,24 @@ jobs:
           # sie rutschte restore_max_tage an die Stelle von backup_max_stunden
           # (Rot-Nachweis 05.10.2026, Lauf 37327647001 meldete faelschlich das Backup).
           pnpm --filter @bhyo/db laeufe-wache /tmp/backup.json /tmp/restore.json "${{ inputs.backup_max_stunden }}" "${{ inputs.restore_max_tage }}"
+
+  # GitHub-60-Tage-Regel (Betrieb, Eric 08.12.2026): Solange das Repo
+  # oeffentlich ist (E73), schaltet GitHub geplante Workflows nach 60 Tagen
+  # ohne Aktivitaet still ab — auch diese Wache. Gemessen am 08.12.2026: PUT
+  # …/enable an einem aktiven Workflow setzt den Zaehler zurueck. Eigener Job
+  # ohne environment und ohne Secrets, nur einmal am Tag (erster Cron) und
+  # manuell. Logik und Rot-Nachweis: scripts/workflow-keepalive.sh,
+  # scripts/tests/keepalive-test.sh. Go-live (Repo privat): pruefen und
+  # entfernen, siehe ops/go-live/checkliste.md.
+  keepalive:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 4 * * *'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Workflows aktiv halten (alle mit Datei, PUT …/enable)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/workflow-keepalive.sh

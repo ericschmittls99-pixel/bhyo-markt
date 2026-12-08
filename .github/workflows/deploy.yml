@@ -215,6 +215,12 @@ jobs:
       - name: konfliktmarker-test (Rot-Nachweis des Waechters)
         if: env.VOLL == 'true'
         run: scripts/tests/konfliktmarker-test.sh
+      # GitHub-60-Tage-Regel (Eric 08.12.2026): Waechter fuer den Keepalive-Job
+      # in job-wache.yml — Aktivieren ohne 204 und eine Datei ohne API-Eintrag
+      # sind rot, disabled_manually und Eintraege ohne Datei bleiben unberuehrt.
+      - name: keepalive-test (Waechter workflow-keepalive.sh)
+        if: env.VOLL == 'true'
+        run: scripts/tests/keepalive-test.sh
       - name: konfliktmarker-check (versionierte Dateien)
         run: scripts/konfliktmarker-check.sh
 

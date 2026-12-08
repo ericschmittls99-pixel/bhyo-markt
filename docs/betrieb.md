@@ -782,3 +782,30 @@ Beweiskräftig ist nur Erics Blick in die Actions-Ansicht.
 **Dauerhaft:** Ein Keepalive-Job in `job-wache.yml` aktiviert täglich alle
 Workflows, deren Datei auf main liegt (eigener PR, spätestens Ende Januar
 2027 auf main). Bis dahin hält der Commit dieses Doku-PRs den Zähler.
+
+**Keepalive (Betriebs-PR, 08.12.2026).** Job `keepalive` in `job-wache.yml`,
+täglich beim Cron `17 4 * * *` und per `workflow_dispatch`; ohne environment,
+ohne Secrets, `permissions: { actions: write, contents: read }`. Logik in
+`scripts/workflow-keepalive.sh` (Entscheidung Eric 08.12.2026, Option 1):
+
+- Alle Workflows per `GET …/actions/workflows` mit `--paginate`, keine feste
+  Liste. Behandelt werden nur Workflows, deren Datei unter
+  `.github/workflows/` liegt.
+- `active` oder `disabled_inactivity` → `PUT …/enable`, Antwort muss 204
+  sein. `disabled_manually` → nicht anfassen, nur ausgeben. Jeder andere
+  Zustand → rot.
+- Zählbeweis: Jede Datei steht genau einmal in der API-Liste und wurde
+  behandelt; fehlt eine → rot. Keine Datei → rot.
+- API-Einträge ohne Datei (die 40 gelöschten Workflows) werden nicht
+  angefasst, nur mit Summe und Pfad als „ohne Datei" ausgegeben.
+- Ausgabe je Workflow nur Pfad, Zustand vorher und Statuscode, am Ende die
+  Summen (aktiviert / übersprungen / Dateien / rot / ohne Datei).
+- Wächter: `scripts/tests/keepalive-test.sh` (gh-Attrappe, in `deploy.yml`
+  Schritt `keepalive-test`): grün, Aktivieren schlägt fehl (rot), Datei fehlt
+  in der Liste (rot), unbekannter Zustand (rot), GET scheitert, keine Datei.
+
+Rot meldet GitHub per Mail wie bei der Job-Wache. **Das letzte Netz ist die
+GitHub-Warnmail an Eric** (ca. 7 Tage vor der Abschaltung): Fällt der
+Keepalive aus (z. B. weil job-wache selbst abgeschaltet wurde), kommt sie
+trotzdem. Gilt bis das Repo privat ist; dann wird der Keepalive geprüft und
+entfernt (`ops/go-live/checkliste.md`).
