@@ -6379,18 +6379,20 @@ table.st-tabelle tbody tr:focus-visible {
 /* Name einzeilig gekuerzt (voller Name im title), Pille bleibt daneben sichtbar:
    ein sehr langer Projektname darf Cluster, Lauf-ID, Status und ⋯ nicht aus
    dem sichtbaren Bereich schieben (Befund Eric, #243). */
+/* Die Grenze gilt fuer Name UND Pille zusammen (Anteil der Tabellenbreite):
+   bei ~800 px Tabelle passen alle Spalten ohne Scrollen, auch mit Pille;
+   schmaler wird nur der Name gekuerzt, die Pille bleibt ganz. */
 .bw-name-zeile {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: min(48ch, 26cqi);
 }
 .bw-name-text {
   display: block;
+  flex: 0 1 auto;
   min-width: 0;
-  /* Anteil der Tabellenbreite (Container): bei ~800 px Tabelle passen alle
-     Spalten ohne Scrollen, schmaler wird nur gekuerzt. */
-  max-width: min(42ch, 28cqi);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
