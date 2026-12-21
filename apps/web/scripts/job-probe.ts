@@ -79,7 +79,7 @@ async function main() {
         const [vl] = (await tx.execute<{ tage: number }>(sql`select parameter_wert('verifikation.vorlauf_tage', ${heute}::date)::int as tage`)) as unknown as { tage: number }[];
         const [fb] = (await tx.execute<{ id: string }>(sql`
           insert into beleg (typ, metadata, gueltig_bis, datei_key, link_url, erstellt_am)
-          values ('vertrag', '{"quellenangabe": "Job-Probe fremd"}'::jsonb, (${heute}::date + ${Number(vl!.tage) + 2}), 'belege/preview/job-probe-fremd.pdf', null, now())
+          values ('vertrag', '{"quellenangabe": "Job-Probe fremd"}'::jsonb, (${heute}::date + ${Number(vl!.tage) + 2}::int), 'belege/preview/job-probe-fremd.pdf', null, now())
           returning id`)) as unknown as { id: string }[];
         await tx.execute(sql`update biomassestrom set status = 'geprueft', beleg_id = ${fb!.id} where id = ${fremd.id}`);
         await tx.execute(sql`insert into aenderung (entitaet_typ, entitaet_id, text, art, benutzer_id) values ('biomassestrom', ${fremd.id}, 'Job-Probe fremd', 'geprueft', ${p1})`);
