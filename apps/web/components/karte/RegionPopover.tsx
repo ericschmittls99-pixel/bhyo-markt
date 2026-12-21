@@ -89,7 +89,9 @@ export function RegionPopover({
           <i className="ph ph-x" aria-hidden />
         </button>
       </div>
-      <strong className="km-region-pop-name">{region.name}</strong>
+      <strong className="km-region-pop-name" title={region.name}>
+        {region.name}
+      </strong>
       <div className="km-region-pop-aktionen">
         <Link className="btn btn--sm" href={`/bewertung?region=${region.id}`}>
           Im planer. öffnen

@@ -22,7 +22,7 @@ import {
   ladeFormularWerte,
   ladeHistorie,
   ladeAlleVergaben,
-  ladeArchivierteRegionen,
+  ohneArchivierteRegionenAusDb,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -31,7 +31,6 @@ import {
   filterAusSearchParams,
   filterStroemeMitBericht,
   nichtBeruecksichtigtText,
-  ohneArchivierteRegionen,
   SORTIERUNGEN,
   sortiereStroeme,
 } from "@/lib/stroeme-modell";
@@ -69,10 +68,7 @@ export async function RegisterInhalt({
   zurueckHref?: string;
 }) {
   // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
-  const { sp, hinweise: archivHinweise } = ohneArchivierteRegionen(
-    spRoh,
-    spRoh.region ? await ladeArchivierteRegionen() : [],
-  );
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   // E32: `tab=biomasse|output` ist abgeloest — die Stromart heisst ueberall
   // `sicht=feedstock|outputs`. stroeme. zeigt immer genau eine Art, "alle"
   // gibt es hier nicht.

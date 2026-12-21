@@ -14,8 +14,7 @@ import { darfRolle } from "@/lib/rechte";
 import { ladeZuweisbare } from "@/lib/rechte/sperre-server";
 import { aktuellerZugang } from "@/lib/rechte/wache";
 import { ladeSektoren } from "@/lib/register";
-import { ladeArchivierteRegionen, ladeRegionOptionen } from "@/lib/stroeme";
-import { ohneArchivierteRegionen } from "@/lib/stroeme-modell";
+import { ohneArchivierteRegionenAusDb, ladeRegionOptionen } from "@/lib/stroeme";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +38,7 @@ const erster = (v: string | string[] | undefined): string => (Array.isArray(v) ?
 export default async function AkteurePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const spRoh = await searchParams;
   // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
-  const { sp, hinweise: archivHinweise } = ohneArchivierteRegionen(
-    spRoh,
-    spRoh.region ? await ladeArchivierteRegionen() : [],
-  );
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   const zugang = await aktuellerZugang();
   if (zugang.art !== "erlaubt") {
     return (

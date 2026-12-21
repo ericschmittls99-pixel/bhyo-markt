@@ -27,8 +27,28 @@ describe("E78 ohneArchivierteRegionen", () => {
     expect(ohneArchivierteRegionen(ein, ARCHIV).sp).toBe(ein);
     expect(ohneArchivierteRegionen({}, ARCHIV)).toEqual({ sp: {}, hinweise: [] });
   });
-  it("Array-Form aus searchParams (erster Wert, wie filterAusSearchParams)", () => {
+  it("Array-Form aus searchParams: nur archivierte Werte → Schluessel weg", () => {
     const { sp } = ohneArchivierteRegionen({ region: ["r-alt"] }, ARCHIV);
     expect(sp.region).toBeUndefined();
+  });
+  // Review #243: akteure. liest alle Werte und trimmt — die Regel muss jeden Wert pruefen.
+  it("wiederholter Schluessel: archivierte ID im zweiten Wert wird entfernt, Form bleibt Array", () => {
+    const { sp, hinweise } = ohneArchivierteRegionen({ region: ["r-aktiv", "r-alt"] }, ARCHIV);
+    expect(sp.region).toEqual(["r-aktiv"]);
+    expect(hinweise).toEqual([archivRegionHinweis("Kraichgau")]);
+  });
+  it("wiederholter Schluessel: aktive ID im zweiten Wert bleibt erhalten", () => {
+    const { sp } = ohneArchivierteRegionen({ region: ["r-alt", "r-aktiv2"] }, ARCHIV);
+    expect(sp.region).toEqual(["r-aktiv2"]);
+  });
+  it("Leerzeichen nach dem Komma: archivierte ID wird trotzdem erkannt", () => {
+    const { sp, hinweise } = ohneArchivierteRegionen({ region: "r-aktiv, r-alt" }, ARCHIV);
+    expect(sp.region).toBe("r-aktiv");
+    expect(hinweise).toHaveLength(1);
+  });
+  it("dieselbe archivierte ID zweimal: ein Hinweis", () => {
+    const { sp, hinweise } = ohneArchivierteRegionen({ region: ["r-alt", "r-alt,r-aktiv"] }, ARCHIV);
+    expect(sp.region).toEqual(["r-aktiv"]);
+    expect(hinweise).toHaveLength(1);
   });
 });

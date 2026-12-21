@@ -116,10 +116,10 @@ export interface FokusregionZeile {
  * Prozentuale Cluster-Verteilung je Region: biomassestrom (mit materialart fuer
  * cluster) ueber ST_Contains gegen region.gebiet, nach region + cluster
  * gruppiert; Anteil = menge_atro-Summe je Cluster / Gesamtsumme der Region.
- * Ohne Archiv-Bedingung: sie wird nur fuer die Zeilen gelesen, die
- * fokusregionen() schon ausgewaehlt hat.
+ * Mit derselben Archiv-Bedingung wie fokusregionen(): der raeumliche Join
+ * laeuft nur fuer die Regionen, die angezeigt werden (Review #243).
  */
-async function verteilungJeRegion(db: AppDb): Promise<Map<string, ClusterAnteil[]>> {
+async function verteilungJeRegion(db: AppDb, o?: LeseOptionen): Promise<Map<string, ClusterAnteil[]>> {
   const rows = await db
     .select({
       regionId: region.id,
@@ -132,6 +132,7 @@ async function verteilungJeRegion(db: AppDb): Promise<Map<string, ClusterAnteil[
       sql`${biomassestrom.standortGeom} is not null and ST_Contains(${region.gebiet}, ${biomassestrom.standortGeom})`,
     )
     .innerJoin(materialart, eq(materialart.code, biomassestrom.materialartCode))
+    .where(bedingung(o))
     .groupBy(region.id, materialart.cluster);
 
   const proRegion = new Map<string, { cluster: string; menge: number }[]>();
@@ -174,7 +175,7 @@ export async function fokusregionen(db: AppDb, o?: LeseOptionen): Promise<Fokusr
     .where(bedingung(o))
     .orderBy(asc(region.name));
 
-  const verteilung = await verteilungJeRegion(db);
+  const verteilung = await verteilungJeRegion(db, o);
   return zeilen.map((z) => ({
     ...z,
     clusterVerteilung: verteilung.get(z.id) ?? [],

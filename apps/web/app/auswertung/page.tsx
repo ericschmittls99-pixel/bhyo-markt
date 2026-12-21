@@ -29,7 +29,7 @@ import {
   ladeAlleVergaben,
   ladeErsteAenderung,
   ladeHistorie,
-  ladeArchivierteRegionen,
+  ohneArchivierteRegionenAusDb,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -38,7 +38,6 @@ import {
   filterAusSearchParams,
   filterStroemeMitBericht,
   nichtBeruecksichtigtText,
-  ohneArchivierteRegionen,
   type SearchParamsRoh,
   type Strom,
 } from "@/lib/stroeme-modell";
@@ -74,10 +73,7 @@ export default async function AuswertungPage({
 }) {
   const spRoh = await searchParams;
   // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
-  const { sp, hinweise: archivHinweise } = ohneArchivierteRegionen(
-    spRoh,
-    spRoh.region ? await ladeArchivierteRegionen() : [],
-  );
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   const filter = filterAusSearchParams(sp);
   // Kein Alle-Tab (Spec-Aenderung Eric): die Kacheln sind artrein, ohne
   // Parameter (z. B. von karte. kommend) gilt Feedstock.

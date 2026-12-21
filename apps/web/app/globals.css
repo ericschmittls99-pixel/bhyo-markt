@@ -6376,16 +6376,55 @@ table.st-tabelle tbody tr:focus-visible {
 .bw-schalter .toggle {
   pointer-events: none;
 }
+/* Name einzeilig gekuerzt (voller Name im title), Pille bleibt daneben sichtbar:
+   ein sehr langer Projektname darf Cluster, Lauf-ID, Status und ⋯ nicht aus
+   dem sichtbaren Bereich schieben (Befund Eric, #243). */
+.bw-name-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.bw-name-text {
+  display: block;
+  min-width: 0;
+  max-width: min(42ch, 36vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .bw-archiv-pill {
-  margin-left: 8px;
+  flex-shrink: 0;
+}
+/* Bei Platzmangel weicht Cluster, die Aktionsspalte nie. */
+.bw-tabelle {
+  container-type: inline-size;
+}
+@container (max-width: 720px) {
+  .bw-tabelle .bw-cluster {
+    display: none;
+  }
+  .bw-tabelle .bw-name-text {
+    max-width: 30cqi;
+  }
 }
 /* Gedimmt wird die Zeile, nicht die Aktion — „Wiederherstellen" bleibt voll lesbar. */
 .einst-inaktiv td.bw-aktionen {
   opacity: 1;
 }
-.bw-aktionen {
+/* Aktionsspalte schmal und immer sichtbar: klebt rechts am Scrollbereich, ⋯
+   wird nie abgeschnitten. Hintergrund der Karte, damit gescrollter Inhalt
+   darunter verschwindet. */
+table.register .bw-aktionen {
+  position: sticky;
+  right: 0;
+  width: 1%;
   white-space: nowrap;
   text-align: right;
+  background: var(--surface-card);
+}
+table.register tr:hover td.bw-aktionen {
+  background: var(--surface-hover);
 }
 .bw-aktionen > * + * {
   margin-left: 6px;
@@ -6395,10 +6434,17 @@ table.st-tabelle tbody tr:focus-visible {
 }
 .bw-archiv-hinweis {
   align-items: center;
+  flex-wrap: wrap;
   margin-bottom: 16px;
 }
+/* Langer Name bricht um (auch ohne Leerzeichen), der Knopf rutscht darunter. */
 .bw-archiv-hinweis > span {
-  flex: 1;
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.projekt-archiv-text {
+  overflow-wrap: anywhere;
 }
 .toast-aktion {
   margin-left: 4px;
@@ -6429,7 +6475,14 @@ table.st-tabelle tbody tr:focus-visible {
   width: 28px;
   height: 28px;
 }
+/* Langer Name: umbrechen, hoechstens drei Zeilen, voller Name im title. */
 .km-region-pop-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font: 600 14px/1.35 var(--font-sans);
   color: var(--text-primary);
 }

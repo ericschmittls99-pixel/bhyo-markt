@@ -11,7 +11,7 @@ import {
   ladeAlleVergaben,
   ladeErsteAenderung,
   ladeHistorie,
-  ladeArchivierteRegionen,
+  ohneArchivierteRegionenAusDb,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -21,7 +21,6 @@ import {
   fasseBerichteZusammen,
   filterStroemeMitBericht,
   nichtBeruecksichtigtText,
-  ohneArchivierteRegionen,
   type FacettenOption,
   type SearchParamsRoh,
   type Strom,
@@ -61,10 +60,7 @@ export default async function KartePage({
 }) {
   const spRoh = await searchParams;
   // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
-  const { sp, hinweise: archivHinweise } = ohneArchivierteRegionen(
-    spRoh,
-    spRoh.region ? await ladeArchivierteRegionen() : [],
-  );
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   const filter = filterAusSearchParams(sp);
   const sichtRoh = ersterWert(sp.sicht);
   const sicht =

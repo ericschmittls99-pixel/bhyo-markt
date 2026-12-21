@@ -922,15 +922,31 @@ export function ohneArchivierteRegionen<T extends SearchParamsRoh>(
   sp: T,
   archivierte: readonly { id: string; name: string }[],
 ): { sp: T; hinweise: string[] } {
-  const ids = liste(sp.region);
-  if (!ids.length || !archivierte.length) return { sp, hinweise: [] };
+  const roh = sp.region;
+  if (roh == null || !archivierte.length) return { sp, hinweise: [] };
   const namen = new Map(archivierte.map((r) => [r.id, r.name]));
-  const raus = ids.filter((id) => namen.has(id));
+  // Review #243: JEDEN Wert pruefen (wiederholter Schluessel ?region=a&region=b,
+  // Leerzeichen nach dem Komma) und die Form erhalten — jede Ansicht liest
+  // danach mit ihrem eigenen Parser (stroeme.: erster Wert; akteure.: alle,
+  // getrimmt). So wirkt eine archivierte ID nirgends, und eine aktive in einem
+  // spaeteren Wert geht nicht verloren.
+  const raus: string[] = [];
+  const bereinige = (wert: string) =>
+    wert
+      .split(",")
+      .filter((teil) => {
+        const id = teil.trim();
+        if (!namen.has(id)) return true;
+        if (!raus.includes(id)) raus.push(id);
+        return false;
+      })
+      .join(",");
+  const werte = (Array.isArray(roh) ? roh : [roh]).map(bereinige);
   if (!raus.length) return { sp, hinweise: [] };
-  const bleiben = ids.filter((id) => !namen.has(id));
+  const uebrig = werte.filter((w) => w.split(",").some((t) => t.trim()));
   const neu: SearchParamsRoh = { ...sp };
-  if (bleiben.length) neu.region = bleiben.join(",");
-  else delete neu.region;
+  if (!uebrig.length) delete neu.region;
+  else neu.region = Array.isArray(roh) ? uebrig : uebrig[0]!;
   return {
     sp: neu as T,
     hinweise: raus.map((id) => archivRegionHinweis(namen.get(id)!)),

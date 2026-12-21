@@ -73,7 +73,9 @@ export function Sidebar({
     const sicht = searchParams.get("sicht");
     if (sicht) p.set("sicht", sicht);
     if (extra) p.set(extra[0], extra[1]);
-    return p.size ? `?${p.toString()}` : "";
+    // toString statt size: URLSearchParams.size fehlt in Safari < 17 (Review #243).
+    const q = p.toString();
+    return q ? `?${q}` : "";
   };
 
   // Die Sicht der Zielansicht: aus der Adresszeile, sonst der Standard.
@@ -241,7 +243,9 @@ export function Sidebar({
                         aria-current={kindAktiv(e, k) ? "page" : undefined}
                         tabIndex={exp ? undefined : -1}
                       >
-                        <span className="lbl">{k.label}</span>
+                        <span className="lbl" title={k.label}>
+                          {k.label}
+                        </span>
                       </Link>
                     ))}
                     {e.addLabel && (

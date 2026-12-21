@@ -1,11 +1,13 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { ClusterStack } from "@/components/ClusterStack";
 import { Karte } from "@/components/Karte";
 import { type ProjektRef, useProjektArchiv } from "@/components/ProjektArchiv";
+import { useUrlZustand } from "@/components/stroeme/useUrlZustand";
 import { usePopoverLage } from "@/components/usePopoverLage";
 import type { FokusregionZeile, RegionUmriss } from "@/lib/regionen";
 
@@ -43,8 +45,7 @@ export function BewertungPanel({
   darfWiederherstellen?: boolean;
 }) {
   const router = useRouter();
-  const pfad = usePathname();
-  const searchParams = useSearchParams();
+  const { setze } = useUrlZustand();
   const [modus, setModus] = useState<null | "auswahl" | "definieren">(null);
   const [auswahlRegion, setAuswahlRegion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,10 +55,7 @@ export function BewertungPanel({
   const ohneLauf = fokusregionen.filter((f) => !f.laufId && f.archiviertAm == null);
 
   function archivierteUmschalten() {
-    const p = new URLSearchParams(searchParams.toString());
-    if (archivierteAn) p.delete("archivierte");
-    else p.set("archivierte", "1");
-    router.replace(p.size ? `${pfad}?${p.toString()}` : pfad, { scroll: false });
+    setze({ archivierte: archivierteAn ? null : "1" });
   }
 
   async function starteExisting(regionId: string) {
@@ -71,7 +69,14 @@ export function BewertungPanel({
       if (res.ok) {
         setModus(null);
         router.refresh();
+        return;
       }
+      // Review #243: die Abweisung des Servers zeigen (z. B. 409 „Das Projekt ist
+      // archiviert …", wenn jemand anderes es inzwischen archiviert hat) und die
+      // Liste neu lesen, damit die veraltete Zeile verschwindet.
+      const daten = (await res.json().catch(() => null)) as { error?: string } | null;
+      archiv.meldeFehler(daten?.error ?? "Projekt konnte nicht gestartet werden.");
+      router.refresh();
     } finally {
       setBusy(false);
     }
@@ -215,15 +220,15 @@ export function BewertungPanel({
             <span className="toggle toggle--sm" role="presentation" aria-checked={archivierteAn} />
           </button>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap bw-tabelle">
           <table className="register">
             <thead>
               <tr>
                 <th>Fokusregion</th>
-                <th>Cluster</th>
+                <th className="bw-cluster">Cluster</th>
                 <th>Lauf-ID</th>
                 <th>Status</th>
-                <th />
+                <th className="bw-aktionen" aria-label="Aktionen" />
               </tr>
             </thead>
             <tbody>
@@ -232,11 +237,15 @@ export function BewertungPanel({
                   const archiviert = f.archiviertAm != null;
                   return (
                   <tr key={f.id} className={archiviert ? "einst-inaktiv" : undefined}>
-                    <td>
-                      <strong>{f.name}</strong>
-                      {archiviert && <span className="pill pill--muted bw-archiv-pill">archiviert</span>}
+                    <td className="bw-name">
+                      <span className="bw-name-zeile">
+                        <strong className="bw-name-text" title={f.name}>
+                          {f.name}
+                        </strong>
+                        {archiviert && <span className="pill pill--muted bw-archiv-pill">archiviert</span>}
+                      </span>
                     </td>
-                    <td>
+                    <td className="bw-cluster">
                       <ClusterStack verteilung={f.clusterVerteilung} />
                     </td>
                     <td className="muted">{f.laufId ?? "—"}</td>
@@ -305,16 +314,22 @@ export function BewertungPanel({
 /**
  * E78: Zeilenmenue (⋯) der planer.-Tabelle — Glas-Popover wie Inbox und
  * Export, kollisionsbewusst ueber usePopoverLage; schliesst bei Klick
- * daneben und mit Escape.
+ * daneben und mit Escape. Als Portal am Body (fixiert, wie die Facetten-
+ * Popover E77 R2): `.table-wrap` scrollt horizontal und wuerde ein Menue
+ * unter der letzten Zeile abschneiden (Review #243).
  */
 function ZeilenMenue({ name, onArchivieren }: { name: string; onArchivieren: () => void }) {
   const [offen, setOffen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const lage = usePopoverLage(offen);
+  const menueRef = useRef<HTMLDivElement | null>(null);
+  const anker = useCallback(() => ref.current, []);
+  const lage = usePopoverLage(offen, { fixiert: true, anker });
   useEffect(() => {
     if (!offen) return;
     const zu = (ev: MouseEvent) => {
-      if (ref.current && !ref.current.contains(ev.target as Node)) setOffen(false);
+      const ziel = ev.target as Node;
+      if (ref.current?.contains(ziel) || menueRef.current?.contains(ziel)) return;
+      setOffen(false);
     };
     const esc = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") setOffen(false);
@@ -339,8 +354,17 @@ function ZeilenMenue({ name, onArchivieren }: { name: string; onArchivieren: () 
       >
         <i className="ph ph-dots-three" aria-hidden />
       </button>
-      {offen && (
-        <div role="menu" aria-label={`Aktionen für „${name}“`} className="pop bw-menue" ref={lage.popRef} style={lage.popStil}>
+      {offen && createPortal(
+        <div
+          role="menu"
+          aria-label={`Aktionen für „${name}“`}
+          className="pop pop--fixiert bw-menue"
+          ref={(el) => {
+            menueRef.current = el;
+            lage.popRef(el);
+          }}
+          style={lage.popStil}
+        >
           <button
             type="button"
             role="menuitem"
@@ -353,7 +377,8 @@ function ZeilenMenue({ name, onArchivieren }: { name: string; onArchivieren: () 
             <i className="ph ph-archive" aria-hidden />
             <span className="lbl">Archivieren</span>
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   );

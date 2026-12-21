@@ -4,8 +4,8 @@ import { filterKlartext } from "./export-filtertext";
 import { type ExportKontext, exportModus } from "./export-modell";
 import { exportAnsicht, exportZeilen } from "./export-zeilen";
 import { type Ansicht, type Sicht, filterLabel, leiste, leseSicht } from "./filter-modell";
-import { ladeAlleVergaben, ladeArchivierteRegionen, ladeRegionOptionen, ladeStroeme } from "./stroeme";
-import { type Strom, facettenOptionen, filterAusSearchParams, ohneArchivierteRegionen } from "./stroeme-modell";
+import { ladeAlleVergaben, ladeRegionOptionen, ladeStroeme, ohneArchivierteRegionenAusDb } from "./stroeme";
+import { type Strom, facettenOptionen, filterAusSearchParams } from "./stroeme-modell";
 import { type VergabeDaten, reichereVerfuegbarkeitAn } from "./verfuegbarkeit";
 import { ladeWirdFreiStufen } from "./wird-frei-server";
 import { withDb } from "./db";
@@ -52,7 +52,9 @@ export interface ExportDaten {
 
 export async function ladeExport(rohEingang: Record<string, string>, jetzt = new Date()): Promise<ExportDaten> {
   // E78: eine archivierte Regions-ID wirkt im Export so wenig wie in der Ansicht.
-  const { sp: roh } = ohneArchivierteRegionen(rohEingang, rohEingang.region ? await ladeArchivierteRegionen() : []);
+  // Review #243: der Hinweis geht in „Nicht angewandte Filter" — die Datei sagt selbst,
+  // dass der Regionsfilter nicht wirkte, statt still den ganzen Bestand zu liefern.
+  const { sp: roh, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(rohEingang);
   const { sicht } = leseSicht(roh.sicht, "alle");
   const ansicht = exportAnsicht(roh.ansicht);
   const modus = exportModus(roh.modus);
@@ -97,7 +99,7 @@ export async function ladeExport(rohEingang: Record<string, string>, jetzt = new
       filter,
       optionen,
     ),
-    nichtAngewandt: filterKlartext(lst.zurueckgehalten, filter, optionen),
+    nichtAngewandt: [...archivHinweise, ...filterKlartext(lst.zurueckgehalten, filter, optionen)],
   };
   return { rows, kontext, sicht, stichtag };
 }

@@ -26,7 +26,10 @@ export function useUrlZustand() {
           p.set(k, Array.isArray(v) ? v.join(",") : v);
         }
       }
-      const ziel = p.size ? `${pathname}?${p.toString()}` : pathname;
+      // toString statt URLSearchParams.size: size fehlt in Safari < 17 und
+      // Chrome < 113 — dort ginge sonst jeder Querystring verloren (Review #243).
+      const q = p.toString();
+      const ziel = q ? `${pathname}?${q}` : pathname;
       if (modus === "push") router.push(ziel, { scroll: false });
       else router.replace(ziel, { scroll: false });
     },

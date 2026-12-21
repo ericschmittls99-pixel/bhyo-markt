@@ -28,6 +28,8 @@ interface Toast {
 export function useProjektArchiv(): {
   frageArchivieren: (p: ProjektRef) => void;
   wiederherstellen: (p: ProjektRef) => Promise<void>;
+  /** Abweisung eines anderen Schreibwegs am Projekt (z. B. „Projekt starten" → 409) im selben Toast. */
+  meldeFehler: (text: string) => void;
   laeuft: boolean;
   ui: ReactNode;
 } {
@@ -94,7 +96,7 @@ export function useProjektArchiv(): {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="projekt-archiv-titel">projekt archivieren.</h2>
-            <p id="projekt-archiv-text">
+            <p id="projekt-archiv-text" className="projekt-archiv-text">
               Projekt „{frage.name}“ archivieren? Es verschwindet aus Karte, Seitenleiste und Filtern. Ströme, Belege
               und Läufe bleiben erhalten. Wiederherstellen unter planer. → Archivierte anzeigen.
             </p>
@@ -128,5 +130,7 @@ export function useProjektArchiv(): {
     </>
   );
 
-  return { frageArchivieren: setFrage, wiederherstellen, laeuft, ui };
+  const meldeFehler = (text: string) => zeige({ text, fehler: true });
+
+  return { frageArchivieren: setFrage, wiederherstellen, meldeFehler, laeuft, ui };
 }

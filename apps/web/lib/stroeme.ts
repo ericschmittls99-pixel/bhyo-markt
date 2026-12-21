@@ -19,7 +19,7 @@ import {
   formularZeileZuWerte,
   type FormularWerte,
 } from "@/lib/formular-modell";
-import { type Strom, type StromArt } from "@/lib/stroeme-modell";
+import { ohneArchivierteRegionen, type SearchParamsRoh, type Strom, type StromArt } from "@/lib/stroeme-modell";
 import {
   vergabenZuFormZeilen,
   type VergabeDaten,
@@ -460,8 +460,16 @@ export function ladeRegionOptionen(): Promise<RegionOption[]> {
   return withDb((db) => regionOptionen(db));
 }
 
-/** E78: archivierte Regionen — nur fuer den Filterhinweis, wenn eine gemerkte Regions-ID archiviert ist. */
-export function ladeArchivierteRegionen(): Promise<RegionOption[]> {
-  return withDb((db) => archivierteRegionen(db));
+/**
+ * E78: die Eingangsregel fuer ?region= an EINER Stelle (stroeme., karte.,
+ * auswertung., akteure., Export): archivierte IDs wirken nicht, die Hinweise
+ * benennen sie. Die DB wird nur gefragt, wenn ueberhaupt eine Region in der
+ * URL steht — der Normalfall kostet keinen Zugriff.
+ */
+export async function ohneArchivierteRegionenAusDb<T extends SearchParamsRoh>(
+  sp: T,
+): Promise<{ sp: T; hinweise: string[] }> {
+  if (!sp.region) return { sp, hinweise: [] };
+  return ohneArchivierteRegionen(sp, await withDb((db) => archivierteRegionen(db)));
 }
 
