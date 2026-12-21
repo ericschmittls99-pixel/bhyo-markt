@@ -263,11 +263,14 @@ export function BewertungPanel({
                         darfWiederherstellen && (
                           <button
                             type="button"
-                            className="btn btn--sm"
+                            className="btn btn--sm bw-aktion"
+                            aria-label={`„${f.name}“ wiederherstellen`}
+                            title="Wiederherstellen"
                             disabled={archiv.laeuft}
                             onClick={() => void archiv.wiederherstellen({ id: f.id, name: f.name })}
                           >
-                            Wiederherstellen
+                            <i className="ph ph-arrow-counter-clockwise" aria-hidden />
+                            <span className="bw-aktion-lbl">Wiederherstellen</span>
                           </button>
                         )
                       ) : (
@@ -275,11 +278,14 @@ export function BewertungPanel({
                           {!f.laufId && (
                             <button
                               type="button"
-                              className="btn"
+                              className="btn bw-aktion"
+                              aria-label={`Projekt „${f.name}“ starten`}
+                              title="Projekt starten"
                               disabled={busy}
                               onClick={() => starteExisting(f.id)}
                             >
-                              Projekt starten
+                              <i className="ph ph-play" aria-hidden />
+                              <span className="bw-aktion-lbl">Projekt starten</span>
                             </button>
                           )}
                           {darfArchivieren && (

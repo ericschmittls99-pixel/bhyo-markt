@@ -6388,7 +6388,9 @@ table.st-tabelle tbody tr:focus-visible {
 .bw-name-text {
   display: block;
   min-width: 0;
-  max-width: min(42ch, 36vw);
+  /* Anteil der Tabellenbreite (Container): bei ~800 px Tabelle passen alle
+     Spalten ohne Scrollen, schmaler wird nur gekuerzt. */
+  max-width: min(42ch, 28cqi);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6400,12 +6402,19 @@ table.st-tabelle tbody tr:focus-visible {
 .bw-tabelle {
   container-type: inline-size;
 }
-@container (max-width: 720px) {
+@container (max-width: 640px) {
   .bw-tabelle .bw-cluster {
     display: none;
   }
-  .bw-tabelle .bw-name-text {
-    max-width: 30cqi;
+}
+/* Ganz schmal: Aktionen nur als Symbol (Name per aria-label/title), damit die
+   klebende Aktionsspalte schmaler bleibt als der Scrollbereich und ⋯ sichtbar ist. */
+@container (max-width: 480px) {
+  .bw-tabelle .bw-aktion-lbl {
+    display: none;
+  }
+  .bw-tabelle .bw-aktion {
+    padding-inline: 10px;
   }
 }
 /* Gedimmt wird die Zeile, nicht die Aktion — „Wiederherstellen" bleibt voll lesbar. */
@@ -6425,6 +6434,11 @@ table.register .bw-aktionen {
 }
 table.register tr:hover td.bw-aktionen {
   background: var(--surface-hover);
+}
+.bw-aktion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .bw-aktionen > * + * {
   margin-left: 6px;
