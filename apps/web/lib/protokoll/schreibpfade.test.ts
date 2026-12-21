@@ -78,6 +78,7 @@ const { stromSpeichern } = await import("@/lib/formular-actions");
 const akteure = await import("@/app/api/akteure/route");
 const regionen = await import("@/app/api/regionen/route");
 const projekte = await import("@/app/api/projekte/route");
+const { regionArchivieren, regionWiederherstellen } = await import("@/lib/region-actions");
 
 function ereignis() {
   expect(protokolliere).toHaveBeenCalledTimes(1);
@@ -250,6 +251,22 @@ describe("jeder Schreibpfad protokolliert — Art, Urheber, Objektbezug", () => 
     const antwort = await projekte.POST(post({ regionId: STROM }));
     expect(antwort.status).toBe(201);
     expect(ereignis()).toMatchObject({ art: "projekt_angelegt", entitaet: "analyse_lauf", id: NEU, benutzerId: ERIC.id });
+  });
+  it("E78: POST /api/projekte auf archivierter Region → 409, kein Lauf, kein Ereignis", async () => {
+    aktuelleZeilen = ZEILEN.map((z) => ({ ...z, archiviert: true }));
+    const antwort = await projekte.POST(post({ regionId: STROM }));
+    expect(antwort.status).toBe(409);
+    expect(await antwort.json()).toEqual({ error: "Das Projekt ist archiviert. Erst wiederherstellen, dann starten." });
+    expect(protokolliere).not.toHaveBeenCalled();
+  });
+  it("E78: regionArchivieren → region_archiviert an der Region", async () => {
+    expect(await regionArchivieren(STROM)).toEqual({ ok: true });
+    expect(ereignis()).toMatchObject({ art: "region_archiviert", entitaet: "region", id: STROM, benutzerId: ERIC.id });
+  });
+  it("E78: regionWiederherstellen → region_wiederhergestellt an der Region", async () => {
+    aktuelleZeilen = ZEILEN.map((z) => ({ ...z, archiviert: true }));
+    expect(await regionWiederherstellen(STROM)).toEqual({ ok: true });
+    expect(ereignis()).toMatchObject({ art: "region_wiederhergestellt", entitaet: "region", id: STROM, benutzerId: ERIC.id });
   });
   it("POST /api/projekte (neue Region) → region_angelegt UND projekt_angelegt", async () => {
     const antwort = await projekte.POST(post({ name: "Neu", bbox: [8.5, 49.0, 8.9, 49.3] }));

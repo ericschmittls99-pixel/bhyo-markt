@@ -342,6 +342,11 @@ export const region = pgTable("region", {
   bereitschaftBelegId: uuid("bereitschaft_beleg_id").references(() => beleg.id),
   bereitschaftNotiz: text("bereitschaft_notiz"),
   bereitschaftStand: date("bereitschaft_stand"),
+  // E78: archiviert statt geloescht — Laeufe, Interessen und Bereitschafts-
+  // Belege haengen per FK an der Region, eingefrorene Laeufe muessen
+  // reproduzierbar bleiben. NULL = aktiv. Wer/wann sonst steht im Protokoll
+  // (region_archiviert / region_wiederhergestellt), keine eigene Spalte.
+  archiviertAm: timestamp("archiviert_am", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -869,6 +874,9 @@ export const ereignisArt = pgEnum("ereignis_art", [
   "kommentar_geloescht",
   // AP2.9 (E74): ausgehende Mail am Empfaenger protokolliert — Art und Laengen, nie Inhalt.
   "mail_gesendet",
+  // E78: Projekt (Fokusregion) archiviert / wiederhergestellt — umkehrbar, nie geloescht.
+  "region_archiviert",
+  "region_wiederhergestellt",
 ]);
 
 export const aenderung = pgTable(

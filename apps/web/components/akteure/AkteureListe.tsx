@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ChipLeiste } from "@/components/stroeme/ChipLeiste";
 import { FacettenChips, type FacettenChipDef } from "@/components/stroeme/FacettenChips";
 import { FilterEntfernen } from "@/components/stroeme/FilterEntfernen";
+import { LeistenHinweise } from "@/components/stroeme/LeistenHinweise";
 import { useUrlZustand } from "@/components/stroeme/useUrlZustand";
 import { AKTEUR_ZUSTAND_LABEL, sitzText, zustaendeAus, type AkteurZeile } from "@/lib/akteure-modell";
 import { ruecksetzPatchAus } from "@/lib/filter-modell";
@@ -26,6 +27,7 @@ export function AkteureListe({
   ruecksetzParams,
   q,
   dubletten,
+  hinweise = [],
 }: {
   zeilen: AkteurZeile[];
   gesamt: number;
@@ -38,6 +40,8 @@ export function AkteureListe({
   q: string;
   /** AP2.5 PR c: Zahl der moeglichen Dubletten (Link zur Liste). */
   dubletten: number;
+  /** E78: Filterhinweise der Leiste (z. B. archivierte Region nicht angewendet). */
+  hinweise?: string[];
 }) {
   const { setze, searchParams } = useUrlZustand();
   const [suche, setSuche] = useState(q);
@@ -81,6 +85,7 @@ export function AkteureListe({
       </div>
       <ChipLeiste className="st-chips ak-chips">
         <FacettenChips facetten={facetten} weitereFacetten={weitereFacetten} auswahl={auswahl} bereichKeys={[]} bereich={{}} />
+        <LeistenHinweise zurueckgehalten={[]} hinweise={hinweise} />
       </ChipLeiste>
       {zeilen.length === 0 ? (
         <p className="ov-note ak-leer-text">Keine Akteure für diese Auswahl.</p>

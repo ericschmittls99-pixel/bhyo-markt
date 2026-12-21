@@ -909,5 +909,38 @@ export function filterAusSearchParams(sp: SearchParamsRoh): StroemeFilter {
   return f;
 }
 
+/**
+ * E78: Eine gemerkte Regions-ID (alte URL, Lesezeichen, von einer anderen
+ * Ansicht mitgetragen), deren Projekt archiviert ist, wirkt nicht — sie wird
+ * vor dem Filtern entfernt und als Hinweiszeile benannt (wie die uebrigen
+ * Filterhinweise der Leiste). Unbekannte IDs bleiben unberuehrt: Sie treffen
+ * schlicht keinen Strom, wie bisher. Angewendet an der Eingangsgrenze (rohe
+ * searchParams), damit stroeme., karte., auswertung., akteure. und der Export
+ * dieselbe Regel haben.
+ */
+export function ohneArchivierteRegionen<T extends SearchParamsRoh>(
+  sp: T,
+  archivierte: readonly { id: string; name: string }[],
+): { sp: T; hinweise: string[] } {
+  const ids = liste(sp.region);
+  if (!ids.length || !archivierte.length) return { sp, hinweise: [] };
+  const namen = new Map(archivierte.map((r) => [r.id, r.name]));
+  const raus = ids.filter((id) => namen.has(id));
+  if (!raus.length) return { sp, hinweise: [] };
+  const bleiben = ids.filter((id) => !namen.has(id));
+  const neu: SearchParamsRoh = { ...sp };
+  if (bleiben.length) neu.region = bleiben.join(",");
+  else delete neu.region;
+  return {
+    sp: neu as T,
+    hinweise: raus.map((id) => archivRegionHinweis(namen.get(id)!)),
+  };
+}
+
+/** Wortlaut an einer Stelle: „Region „Kraichgau“ ist archiviert — Filter nicht angewendet". */
+export function archivRegionHinweis(name: string): string {
+  return `Region „${name}“ ist archiviert — Filter nicht angewendet`;
+}
+
 // GETEILTE_FILTER_PARAMS ist mit E32 entfallen — die Parameterliste leitet
 // sich aus dem Filtermodell ab (FILTER_PARAMS in lib/filter-modell.ts).

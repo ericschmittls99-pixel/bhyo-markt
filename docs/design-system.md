@@ -1226,3 +1226,40 @@ wird geladen …" als `role="status"`). Erst nach „Übernehmen" wird der
 gewählte Ausschnitt im Browser auf 256 px verkleinert und hochgeladen; die
 Geometrie (Kante = kürzere Seite ÷ Zoom, Ausschnitt stets ganz im Bild) liegt
 in `lib/profil-bild` und ist getestet. Keine Bibliothek, nur Canvas.
+
+## Projekte archivieren (E78, 21.12.2026)
+
+**planer.:** Über der Tabelle „Fokusregionen" rechts der Schalter
+„Archivierte anzeigen" (`bw-schalter`, `role="switch"`, kleiner `toggle`
+wie im Konto-Menü; Zustand in der URL `archivierte=1`). Je aktiver Zeile
+rechts neben „Projekt starten" ein Zeilenmenü (`icon-btn` mit
+`ph-dots-three`, Glas-`pop` mit `pop-item` „Archivieren", Lage über
+`usePopoverLage`); nur ab bearbeiter. Archivierte Zeilen werden gedimmt
+(`einst-inaktiv`, wie deaktivierte Sektoren — nicht durchgestrichen), tragen
+die zurückgenommene Pille „archiviert" (`pill--muted`, keine Ampel) und statt
+„Projekt starten" den Button „Wiederherstellen"; die Aktionsspalte bleibt
+ungedimmt. Ruft eine alte Adresse `?region=<archiviert>` auf, steht über der
+Tabelle eine `hinweis-box` (Icon `ph-archive`): „Projekt „…“ ist archiviert —
+es erscheint nicht in Karte, Seitenleiste und Filtern. Ströme, Belege und
+Läufe sind erhalten." mit „Wiederherstellen".
+
+**Bestätigung:** `modal`-Muster wie „strom verwerfen.", Titel „projekt
+archivieren.", Text „Projekt „{Name}“ archivieren? Es verschwindet aus Karte,
+Seitenleiste und Filtern. Ströme, Belege und Läufe bleiben erhalten.
+Wiederherstellen unter planer. → Archivierte anzeigen.", Buttons Abbrechen ·
+Archivieren (`btn--ink`). Kein Browser-Dialog. Danach Toast (Glas-Pille)
+„Projekt archiviert" mit Ghost-Button „Rückgängig" (8 s statt 4 s sichtbar).
+
+**karte.:** Klick auf einen Regionsumriss (oder seinen Tastatur-Anker) zoomt
+wie bisher und öffnet `km-region-pop`: kleines Glas-Popover
+(`--glass-fill-strong`, Radius der Karten) am Klickpunkt mit Kicker
+„projekt.", Name, „Im planer. öffnen" und — ab bearbeiter — Ghost
+„Archivieren"; Betrachter sehen nur Name und Link. Es folgt der Kamera und
+liegt kollisionsbewusst wie die Vorschau-Box (`popoverLage` aus
+`lib/karte-modell.ts`: flip nach unten, shift seitlich, nie hinter der
+Toolbar); schließt mit ×, Escape oder Klick daneben.
+
+**Bezüge:** Am Strom (Tabelle, Detail „Regionen", Freitext) steht eine
+archivierte Region als „Name (archiviert)" — wie der deaktivierte Sektor.
+Eine gemerkte archivierte Region im Filter wirkt nicht; die Leiste sagt
+„Region „…“ ist archiviert — Filter nicht angewendet".

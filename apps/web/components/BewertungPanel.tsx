@@ -1,12 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { ClusterStack } from "@/components/ClusterStack";
 import { Karte } from "@/components/Karte";
-import type { FokusregionZeile } from "@/lib/bewertung";
-import type { RegionUmriss } from "@/lib/register";
+import { type ProjektRef, useProjektArchiv } from "@/components/ProjektArchiv";
+import { usePopoverLage } from "@/components/usePopoverLage";
+import type { FokusregionZeile, RegionUmriss } from "@/lib/regionen";
 
 const STATUS_LABEL: Record<string, string> = {
   arbeitsfassung: "Arbeitsfassung",
@@ -18,20 +19,46 @@ const STATUS_LABEL: Record<string, string> = {
  * Region↔Lauf; fehlender Lauf = „nicht gestartet"). „Projekt starten" bietet
  * zwei Wege: bestehende Fokusregion auswaehlen oder eine neue per Karte zeichnen
  * (Weg 2 – wird erst beim Start persistiert).
+ *
+ * E78: je Zeile ein Zeilenmenue mit „Archivieren"; der Schalter „Archivierte
+ * anzeigen" (URL archivierte=1) blendet archivierte Projekte gedimmt mit
+ * Pille „archiviert" und „Wiederherstellen" ein. Eine alte URL mit
+ * ?region=<archiviert> zeigt das Projekt mit Hinweisleiste.
  */
 export function BewertungPanel({
   fokusregionen,
   regionUmrisse,
+  archivierteAn = false,
+  aufgerufenArchiviert = null,
+  darfArchivieren = false,
+  darfWiederherstellen = false,
 }: {
   fokusregionen: FokusregionZeile[];
   regionUmrisse: RegionUmriss[];
+  /** E78: Schalter „Archivierte anzeigen" (URL archivierte=1). */
+  archivierteAn?: boolean;
+  /** E78: ?region= zeigt auf ein archiviertes Projekt — Hinweisleiste. */
+  aufgerufenArchiviert?: ProjektRef | null;
+  darfArchivieren?: boolean;
+  darfWiederherstellen?: boolean;
 }) {
   const router = useRouter();
+  const pfad = usePathname();
+  const searchParams = useSearchParams();
   const [modus, setModus] = useState<null | "auswahl" | "definieren">(null);
   const [auswahlRegion, setAuswahlRegion] = useState("");
   const [busy, setBusy] = useState(false);
+  const archiv = useProjektArchiv();
 
-  const ohneLauf = fokusregionen.filter((f) => !f.laufId);
+  // Archivierte lassen sich nicht starten (Server weist ab) — gar nicht erst anbieten.
+  const ohneLauf = fokusregionen.filter((f) => !f.laufId && f.archiviertAm == null);
+
+  function archivierteUmschalten() {
+    const p = new URLSearchParams(searchParams.toString());
+    if (archivierteAn) p.delete("archivierte");
+    else p.set("archivierte", "1");
+    router.replace(p.size ? `${pfad}?${p.toString()}` : pfad, { scroll: false });
+  }
 
   async function starteExisting(regionId: string) {
     setBusy(true);
@@ -153,8 +180,41 @@ export function BewertungPanel({
         </div>
       )}
 
+      {aufgerufenArchiviert && (
+        <div className="hinweis-box bw-archiv-hinweis" role="status">
+          <i className="ph ph-archive" aria-hidden />
+          <span>
+            Projekt „{aufgerufenArchiviert.name}“ ist <strong>archiviert</strong> — es erscheint nicht in Karte,
+            Seitenleiste und Filtern. Ströme, Belege und Läufe sind erhalten.
+          </span>
+          {darfWiederherstellen && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              disabled={archiv.laeuft}
+              onClick={() => void archiv.wiederherstellen(aufgerufenArchiviert)}
+            >
+              Wiederherstellen
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="card">
-        <div className="card-title">Fokusregionen</div>
+        <div className="row bw-tabellenkopf">
+          <div className="card-title">Fokusregionen</div>
+          <span className="spacer" />
+          <button
+            type="button"
+            className="bw-schalter"
+            role="switch"
+            aria-checked={archivierteAn}
+            onClick={archivierteUmschalten}
+          >
+            <span className="lbl">Archivierte anzeigen</span>
+            <span className="toggle toggle--sm" role="presentation" aria-checked={archivierteAn} />
+          </button>
+        </div>
         <div className="table-wrap">
           <table className="register">
             <thead>
@@ -168,10 +228,13 @@ export function BewertungPanel({
             </thead>
             <tbody>
               {fokusregionen.length ? (
-                fokusregionen.map((f) => (
-                  <tr key={f.id}>
+                fokusregionen.map((f) => {
+                  const archiviert = f.archiviertAm != null;
+                  return (
+                  <tr key={f.id} className={archiviert ? "einst-inaktiv" : undefined}>
                     <td>
                       <strong>{f.name}</strong>
+                      {archiviert && <span className="pill pill--muted bw-archiv-pill">archiviert</span>}
                     </td>
                     <td>
                       <ClusterStack verteilung={f.clusterVerteilung} />
@@ -186,20 +249,42 @@ export function BewertungPanel({
                         <span className="pill pill--muted">nicht gestartet</span>
                       )}
                     </td>
-                    <td>
-                      {!f.laufId && (
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={busy}
-                          onClick={() => starteExisting(f.id)}
-                        >
-                          Projekt starten
-                        </button>
+                    <td className="bw-aktionen">
+                      {archiviert ? (
+                        darfWiederherstellen && (
+                          <button
+                            type="button"
+                            className="btn btn--sm"
+                            disabled={archiv.laeuft}
+                            onClick={() => void archiv.wiederherstellen({ id: f.id, name: f.name })}
+                          >
+                            Wiederherstellen
+                          </button>
+                        )
+                      ) : (
+                        <>
+                          {!f.laufId && (
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={busy}
+                              onClick={() => starteExisting(f.id)}
+                            >
+                              Projekt starten
+                            </button>
+                          )}
+                          {darfArchivieren && (
+                            <ZeilenMenue
+                              name={f.name}
+                              onArchivieren={() => archiv.frageArchivieren({ id: f.id, name: f.name })}
+                            />
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={5} className="empty">
@@ -212,6 +297,64 @@ export function BewertungPanel({
           </table>
         </div>
       </div>
+      {archiv.ui}
     </>
+  );
+}
+
+/**
+ * E78: Zeilenmenue (⋯) der planer.-Tabelle — Glas-Popover wie Inbox und
+ * Export, kollisionsbewusst ueber usePopoverLage; schliesst bei Klick
+ * daneben und mit Escape.
+ */
+function ZeilenMenue({ name, onArchivieren }: { name: string; onArchivieren: () => void }) {
+  const [offen, setOffen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const lage = usePopoverLage(offen);
+  useEffect(() => {
+    if (!offen) return;
+    const zu = (ev: MouseEvent) => {
+      if (ref.current && !ref.current.contains(ev.target as Node)) setOffen(false);
+    };
+    const esc = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setOffen(false);
+    };
+    document.addEventListener("mousedown", zu);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", zu);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [offen]);
+  return (
+    <span className="pop-anchor" ref={ref}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={`Weitere Aktionen für „${name}“`}
+        title="Weitere Aktionen"
+        aria-haspopup="menu"
+        aria-expanded={offen}
+        onClick={() => setOffen((o) => !o)}
+      >
+        <i className="ph ph-dots-three" aria-hidden />
+      </button>
+      {offen && (
+        <div role="menu" aria-label={`Aktionen für „${name}“`} className="pop bw-menue" ref={lage.popRef} style={lage.popStil}>
+          <button
+            type="button"
+            role="menuitem"
+            className="pop-item"
+            onClick={() => {
+              setOffen(false);
+              onArchivieren();
+            }}
+          >
+            <i className="ph ph-archive" aria-hidden />
+            <span className="lbl">Archivieren</span>
+          </button>
+        </div>
+      )}
+    </span>
   );
 }

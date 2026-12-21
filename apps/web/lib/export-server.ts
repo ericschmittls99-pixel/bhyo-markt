@@ -4,8 +4,8 @@ import { filterKlartext } from "./export-filtertext";
 import { type ExportKontext, exportModus } from "./export-modell";
 import { exportAnsicht, exportZeilen } from "./export-zeilen";
 import { type Ansicht, type Sicht, filterLabel, leiste, leseSicht } from "./filter-modell";
-import { ladeAlleVergaben, ladeRegionOptionen, ladeStroeme } from "./stroeme";
-import { type Strom, facettenOptionen, filterAusSearchParams } from "./stroeme-modell";
+import { ladeAlleVergaben, ladeArchivierteRegionen, ladeRegionOptionen, ladeStroeme } from "./stroeme";
+import { type Strom, facettenOptionen, filterAusSearchParams, ohneArchivierteRegionen } from "./stroeme-modell";
 import { type VergabeDaten, reichereVerfuegbarkeitAn } from "./verfuegbarkeit";
 import { ladeWirdFreiStufen } from "./wird-frei-server";
 import { withDb } from "./db";
@@ -50,7 +50,9 @@ export interface ExportDaten {
   stichtag: string;
 }
 
-export async function ladeExport(roh: Record<string, string>, jetzt = new Date()): Promise<ExportDaten> {
+export async function ladeExport(rohEingang: Record<string, string>, jetzt = new Date()): Promise<ExportDaten> {
+  // E78: eine archivierte Regions-ID wirkt im Export so wenig wie in der Ansicht.
+  const { sp: roh } = ohneArchivierteRegionen(rohEingang, rohEingang.region ? await ladeArchivierteRegionen() : []);
   const { sicht } = leseSicht(roh.sicht, "alle");
   const ansicht = exportAnsicht(roh.ansicht);
   const modus = exportModus(roh.modus);

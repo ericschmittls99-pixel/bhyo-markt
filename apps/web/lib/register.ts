@@ -13,7 +13,7 @@ import { and, asc, type Column, desc, eq, ilike, or, sql, type SQL } from "drizz
 
 import { kalendertag } from "@/lib/datum";
 import { withDb } from "@/lib/db";
-import { geojsonOderNull } from "@/lib/karte-modell";
+import { regionUmrisse, type RegionUmriss } from "@/lib/regionen";
 
 /**
  * Raeumliche Regionszuordnung (AP1e): ein Strom/Bedarf gehoert zu einer Region,
@@ -84,10 +84,6 @@ export function biomasseFilterConds(filter: RegisterFilter): SQL[] {
   return conds;
 }
 
-export interface RegionOption {
-  id: string;
-  name: string;
-}
 export interface MaterialartOption {
   code: string;
   label: string;
@@ -128,15 +124,6 @@ export interface BelegRef {
   quelle: string;
   /** Datei-Route oder externer Link; null, wenn keiner vorliegt. */
   href: string | null;
-}
-
-export function listRegionen(): Promise<RegionOption[]> {
-  return withDb((db) =>
-    db
-      .select({ id: region.id, name: region.name })
-      .from(region)
-      .orderBy(region.name),
-  );
 }
 
 export interface OutputProduktOption {
@@ -605,31 +592,9 @@ export interface RegionGebiet {
   geojson: unknown;
 }
 
-/** Umriss (id, name, Polygon-GeoJSON) aller Regionen fuer den Karten-Layer. */
-export interface RegionUmriss {
-  id: string;
-  name: string;
-  geojson: unknown;
-}
-
+/** E78: Umrisse fuer Karte und Zeichnen-Karte — ohne archivierte Regionen (lib/regionen.ts). */
 export function listRegionGebiete(): Promise<RegionUmriss[]> {
-  return withDb(async (db) => {
-    const rows = await db
-      .select({
-        id: region.id,
-        name: region.name,
-        // Treiber-Form offen (Text ODER geparstes Objekt) — Konvertierung
-        // an genau einer Stelle in geojsonOderNull (PR 6, Lehre aus PR 3).
-        geojson: sql<unknown>`ST_AsGeoJSON(${region.gebiet})`,
-      })
-      .from(region)
-      .orderBy(region.name);
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      geojson: geojsonOderNull(r.geojson, `region ${r.id}`),
-    }));
-  });
+  return withDb((db) => regionUmrisse(db));
 }
 
 function belegRef(

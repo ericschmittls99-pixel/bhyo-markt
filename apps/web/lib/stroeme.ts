@@ -6,7 +6,6 @@ import {
   materialart,
   outputBedarf,
   outputProdukt,
-  region,
   sektor,
   vergabeZeitraum,
 } from "@bhyo/db/schema";
@@ -14,6 +13,7 @@ import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { heuteBerlin } from "@/lib/datum";
 import { DEAKTIVIERT_SUFFIX } from "@/lib/sektor";
+import { archivierteRegionen, regionIdsAm, regionNamenAm, regionOptionen, type RegionOption } from "@/lib/regionen";
 import { withDb, type AppDb } from "@/lib/db";
 import {
   formularZeileZuWerte,
@@ -98,8 +98,8 @@ export function ladeStroeme(art: StromArt, nurId?: string, stichtag: string = he
           // F0b: raeumliche Ableitung ueber die View (E23: nie gespeichert);
           // json-Konvertierung zentral in stroeme-zeilen (verwaltungOderNull).
           verwaltung: sql<unknown>`(select json_build_object('kreisArs', v.kreis_ars, 'kreisName', v.kreis_name, 'kreisBez', v.kreis_bez, 'landArs', v.land_ars, 'landName', v.land_name) from strom_verwaltung v where v.strom_id = ${biomassestrom.id} and v.kreis_ars is not null)`,
-          regionIds: sql<unknown>`coalesce((select json_agg(r.id::text order by r.name) from region r where ${geom} is not null and ST_Contains(r.gebiet, ${geom})), '[]'::json)`,
-          regionNamen: sql<unknown>`coalesce((select json_agg(r.name order by r.name) from region r where ${geom} is not null and ST_Contains(r.gebiet, ${geom})), '[]'::json)`,
+          regionIds: regionIdsAm(geom),
+          regionNamen: regionNamenAm(geom),
           lng: sql<unknown>`case when ${geom} is null then null else ST_X(${geom}) end`,
           lat: sql<unknown>`case when ${geom} is null then null else ST_Y(${geom}) end`,
           standortGenauigkeit: biomassestrom.standortGenauigkeit,
@@ -158,8 +158,8 @@ export function ladeStroeme(art: StromArt, nurId?: string, stichtag: string = he
         kontaktpersonen: sql<unknown>`coalesce((select json_agg(k.name order by k.name) from kontaktperson k where k.akteur_id = ${outputBedarf.akteurId}), '[]'::json)`,
         ort: outputBedarf.ort,
         verwaltung: sql<unknown>`(select json_build_object('kreisArs', v.kreis_ars, 'kreisName', v.kreis_name, 'kreisBez', v.kreis_bez, 'landArs', v.land_ars, 'landName', v.land_name) from strom_verwaltung v where v.strom_id = ${outputBedarf.id} and v.kreis_ars is not null)`,
-        regionIds: sql<unknown>`coalesce((select json_agg(r.id::text order by r.name) from region r where ${geom} is not null and ST_Contains(r.gebiet, ${geom})), '[]'::json)`,
-        regionNamen: sql<unknown>`coalesce((select json_agg(r.name order by r.name) from region r where ${geom} is not null and ST_Contains(r.gebiet, ${geom})), '[]'::json)`,
+        regionIds: regionIdsAm(geom),
+        regionNamen: regionNamenAm(geom),
         lng: sql<unknown>`case when ${geom} is null then null else ST_X(${geom}) end`,
         lat: sql<unknown>`case when ${geom} is null then null else ST_Y(${geom}) end`,
         standortGenauigkeit: outputBedarf.standortGenauigkeit,
@@ -451,9 +451,17 @@ export function ladeFormularWerte(
   });
 }
 
-export function ladeRegionOptionen(): Promise<{ id: string; name: string }[]> {
-  return withDb((db) =>
-    db.select({ id: region.id, name: region.name }).from(region).orderBy(region.name),
-  );
+/**
+ * E78: Regionen fuer Sidebar (planer.), Regionsfilter, Export und Karten-Suche —
+ * ohne archivierte (lib/regionen.ts, eine Bedingung). Ersetzt auch das fruehere
+ * listRegionen() in register.ts, das dieselbe Abfrage ein zweites Mal hatte.
+ */
+export function ladeRegionOptionen(): Promise<RegionOption[]> {
+  return withDb((db) => regionOptionen(db));
+}
+
+/** E78: archivierte Regionen — nur fuer den Filterhinweis, wenn eine gemerkte Regions-ID archiviert ist. */
+export function ladeArchivierteRegionen(): Promise<RegionOption[]> {
+  return withDb((db) => archivierteRegionen(db));
 }
 

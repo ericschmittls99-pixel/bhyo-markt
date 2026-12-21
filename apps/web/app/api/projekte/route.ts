@@ -1,4 +1,5 @@
 import { erstelleRegionUndStarte, starteLauf } from "@/lib/bewertung";
+import { RegionAbgewiesen } from "@/lib/region-schreibweg";
 import { wacheFuerRoute } from "@/lib/rechte/wache";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +32,14 @@ export async function POST(req: Request) {
   } | null;
 
   if (body?.regionId) {
-    const laufId = await starteLauf(wache.zugang, body.regionId);
-    return Response.json({ laufId }, { status: 201 });
+    try {
+      const laufId = await starteLauf(wache.zugang, body.regionId);
+      return Response.json({ laufId }, { status: 201 });
+    } catch (e) {
+      // E78: archivierte (409) oder unbekannte (404) Region — fachliche Abweisung, kein 500.
+      if (e instanceof RegionAbgewiesen) return Response.json({ error: e.message }, { status: e.status });
+      throw e;
+    }
   }
 
   const name = body?.name?.trim();

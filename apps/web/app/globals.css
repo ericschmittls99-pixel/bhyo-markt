@@ -6344,3 +6344,97 @@ table.st-tabelle tbody tr:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+
+/* E78: Projekte archivieren — planer.-Tabelle (Schalter, Zeilenmenue, Pille,
+   Hinweisleiste), Toast mit „Rückgängig", Region-Popover auf der Karte. */
+.bw-tabellenkopf {
+  margin-bottom: var(--card-title-gap);
+}
+.bw-tabellenkopf .card-title {
+  margin-bottom: 0;
+}
+.bw-schalter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-body-sm);
+  cursor: pointer;
+}
+.bw-schalter:hover {
+  color: var(--text-primary);
+}
+.bw-schalter:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.bw-schalter .toggle {
+  pointer-events: none;
+}
+.bw-archiv-pill {
+  margin-left: 8px;
+}
+/* Gedimmt wird die Zeile, nicht die Aktion — „Wiederherstellen" bleibt voll lesbar. */
+.einst-inaktiv td.bw-aktionen {
+  opacity: 1;
+}
+.bw-aktionen {
+  white-space: nowrap;
+  text-align: right;
+}
+.bw-aktionen > * + * {
+  margin-left: 6px;
+}
+.bw-menue {
+  min-width: 180px;
+}
+.bw-archiv-hinweis {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.bw-archiv-hinweis > span {
+  flex: 1;
+}
+.toast-aktion {
+  margin-left: 4px;
+}
+
+.km-region-pop {
+  position: absolute;
+  z-index: 120;
+  display: grid;
+  gap: 8px;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-card);
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow: var(--shadow-menu);
+  animation: shell-pop var(--duration-slow) var(--ease-spring);
+}
+.km-region-pop-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px -6px 0;
+}
+.km-region-pop-kopf .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.km-region-pop-name {
+  font: 600 14px/1.35 var(--font-sans);
+  color: var(--text-primary);
+}
+.km-region-pop-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -9,7 +9,7 @@ import { ZugangSperre } from "@/components/shell/ZugangSperre";
 import { adminKontakt, aktuellerZugang } from "@/lib/rechte/wache";
 import { withDb } from "@/lib/db";
 import { zaehleUngelesen } from "@/lib/inbox/server";
-import { listRegionen } from "@/lib/register";
+import { ladeRegionOptionen } from "@/lib/stroeme";
 import { parseUiState, UI_COOKIE } from "@/lib/ui-state";
 import { profilbildUrl } from "@/lib/profil-bild";
 
@@ -67,7 +67,7 @@ export default async function RootLayout({
   }
 
   // Fokusregionen fuer das planer.-Akkordeon; ohne DB bleibt die Liste leer.
-  const regionen = await listRegionen().catch(() => []);
+  const regionen = await ladeRegionOptionen().catch(() => []);
   // AP2.2: Zaehler der Inbox (ungelesen) fuer Sidebar und Kopfzeile — beim
   // Seitenaufruf gelesen, keine Live-Aktualisierung (Entscheidung Eric).
   const ungelesen =

@@ -29,6 +29,7 @@ import {
   ladeAlleVergaben,
   ladeErsteAenderung,
   ladeHistorie,
+  ladeArchivierteRegionen,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -37,6 +38,7 @@ import {
   filterAusSearchParams,
   filterStroemeMitBericht,
   nichtBeruecksichtigtText,
+  ohneArchivierteRegionen,
   type SearchParamsRoh,
   type Strom,
 } from "@/lib/stroeme-modell";
@@ -70,7 +72,12 @@ export default async function AuswertungPage({
 }: {
   searchParams: Promise<SearchParamsRoh>;
 }) {
-  const sp = await searchParams;
+  const spRoh = await searchParams;
+  // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
+  const { sp, hinweise: archivHinweise } = ohneArchivierteRegionen(
+    spRoh,
+    spRoh.region ? await ladeArchivierteRegionen() : [],
+  );
   const filter = filterAusSearchParams(sp);
   // Kein Alle-Tab (Spec-Aenderung Eric): die Kacheln sind artrein, ohne
   // Parameter (z. B. von karte. kommend) gilt Feedstock.
@@ -226,7 +233,7 @@ export default async function AuswertungPage({
       ruecksetzParams={lst.ruecksetzParams}
       offenInitial={!!ui.filterOffen?.auswertung}
       zurueckgehalten={lst.zurueckgehalten.map((f) => f.label)}
-      hinweise={nichtBeruecksichtigt.map(nichtBeruecksichtigtText)}
+      hinweise={[...archivHinweise, ...nichtBeruecksichtigt.map(nichtBeruecksichtigtText)]}
       sicht={sicht}
       zeitmodus={zeitmodus}
       agg={agg}

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { PreisKorridorEinzel as PreisKorridorEinzelDaten } from "@/lib/preiskorridor-einzel";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { FacettenChipDef } from "@/components/stroeme/FacettenChips";
 import { useUrlZustand } from "@/components/stroeme/useUrlZustand";
@@ -13,7 +13,9 @@ import {
 } from "@/components/karte/KarteMap";
 import { KarteControls, KarteToolbar } from "@/components/karte/KarteToolbar";
 import { KarteLegende } from "@/components/karte/KarteLegende";
+import { RegionPopover } from "@/components/karte/RegionPopover";
 import { ZeichnenDialog } from "@/components/karte/ZeichnenDialog";
+import { useProjektArchiv } from "@/components/ProjektArchiv";
 import { Detail } from "@/components/stroeme/Detail";
 import {
   punkteInBbox,
@@ -67,6 +69,7 @@ export function KarteAnsicht({
   legendeInitial,
   umrisseInitial,
   irgendeinFilter,
+  darfArchivieren = false,
 }: {
   punkte: KartePunkt[];
   /** Ungefilterte Pins beider Arten — Pool-Zaehlung der Legende (PR 3). */
@@ -97,6 +100,8 @@ export function KarteAnsicht({
   legendeInitial: { offen: boolean; hoehe?: number };
   umrisseInitial: boolean;
   irgendeinFilter: boolean;
+  /** E78: „Archivieren" im Region-Popover (ab bearbeiter); Betrachter sehen nur Name und Link. */
+  darfArchivieren?: boolean;
 }) {
   const router = useRouter();
   const { setze } = useUrlZustand();
@@ -107,6 +112,15 @@ export function KarteAnsicht({
     null,
   );
   const [umrisseAn, setUmrisseAn] = useState(umrisseInitial);
+  // E78: Region-Popover am Klickpunkt; verschwindet die Region (archiviert), schliesst es.
+  const [regionPop, setRegionPop] = useState<{ id: string; lngLat: [number, number] } | null>(null);
+  const popRegion = regionPop ? regionen.find((r) => r.id === regionPop.id) ?? null : null;
+  const archiv = useProjektArchiv();
+  const regionKlick = useCallback((id: string, lngLat: [number, number]) => {
+    steuerung.current?.fitRegion(id);
+    setRegionPop({ id, lngLat });
+  }, []);
+  const popSchliessen = useCallback(() => setRegionPop(null), []);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
@@ -180,7 +194,7 @@ export function KarteAnsicht({
         aktivId={detailPunkt?.id ?? null}
         zeichnenAktiv={zeichnenAktiv}
         onPunktKlick={(id) => setze({ detail: id }, "push")}
-        onRegionKlick={(id) => steuerung.current?.fitRegion(id)}
+        onRegionKlick={regionKlick}
         onAuswahl={(bbox, box) => setAuswahlRect({ bbox, box })}
         auswahlBox={auswahlRect?.box ?? null}
         steuerungRef={steuerung}
@@ -241,6 +255,21 @@ export function KarteAnsicht({
           stroemeHref={`/register?tab=${detailStrom.art === "biomasse" ? "biomasse" : "output"}&detail=${detailStrom.id}`}
         />
       )}
+
+      {regionPop && popRegion && (
+        <RegionPopover
+          region={{ id: popRegion.id, name: popRegion.name }}
+          lngLat={regionPop.lngLat}
+          steuerung={steuerung}
+          darfArchivieren={darfArchivieren}
+          onArchivieren={() => {
+            setRegionPop(null);
+            archiv.frageArchivieren({ id: popRegion.id, name: popRegion.name });
+          }}
+          onSchliessen={popSchliessen}
+        />
+      )}
+      {archiv.ui}
 
       {zeichnenAktiv && !auswahlRect && (
         <div className="km-zeichnen-hinweis" role="status">
