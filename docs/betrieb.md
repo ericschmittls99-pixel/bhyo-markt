@@ -544,6 +544,42 @@ läuft (`scripts/*-probe.ts`):
 Nachweis des Umbaus der Roundup-Probe: grün auf der Preview NACH dem echten
 Lauf desselben Tages und im Wegwerf-Lauf (`wegwerf-db`, leere PostGIS).
 
+### Job-Probe Verifikations-Hinweise: probe-gebunden statt global (21.12.2026)
+
+Die Job-Probe (`scripts/job-probe.ts`) stellt den Preview-Bestand einmal für
+`heute` zu (Vorlauf) und prüft danach den Probe-Strom. Fall 2 läuft aber am
+Stichtag `heute + 4`, für den es keinen Vorlauf gibt: Bestands-Ströme, deren
+Frist dort abläuft oder in den Vorlauf fällt, bekommen eigene Hinweise und
+zählen in den Zählern des Laufs mit. Rot 07.10.2026 bei `abgelaufen` (nur
+diese Zusicherung gelockert), Rot 21.12.2026 bei `laeuftAb` 16 statt 0
+(Lauf 50819009549, PR #243 blockiert).
+
+Regel: Ein Fall an einem anderen Stichtag als ein Vollauf davor prüft die
+Inbox-Zeilen des Probe-Stroms, nicht die globalen Zähler
+(`scripts/job-probe-faelle.ts`, Test mit Fixture und Gegenprobe in
+`job-probe-faelle.test.ts`). Ein fremder Fixture-Strom mit Frist
+`heute + Vorlauf + 2` (vor dem Vorlauf angelegt) liefert in Fall 2 jedes Mal
+einen fremden Vorab-Hinweis und hält die Regel scharf („2 fremd").
+
+Einordnung je Fall:
+
+- 1a, 1b: global, weil derselbe Stichtag wie der Vorlauf — der Bestand ist
+  zugestellt, ein zweiter Lauf erzeugt nichts (Idempotenz); 1a prüft
+  zusätzlich die Zeile am Probe-Strom.
+- 2: probe-gebunden (neu).
+- 2b: global, weil derselbe Stichtag wie Fall 2 (Idempotenz).
+- 3: probe-gebunden seit 07.10.2026 (Empfänger am Probe-Strom, Zähler als
+  Untergrenze).
+- 4a, 4b: probe-gebunden (neu). Bisher global und nur grün, weil Fall 3
+  vorher an `heute` lief; mit einem einzigen Prüfer entfällt Fall 3 und 4a
+  wäre der erste Lauf an `heute` nach `heute + 4` gewesen.
+- 5, 6: global über eigene Fixture-Akteure/-Personen (feste IDs), Zähler =
+  Zahl der aktiven Admins; derselbe Stichtag wie die Läufe davor.
+- 7a–7e: global, weil derselbe Stichtag wie die Läufe 5–13 davor — fremde
+  Hinweise sind an `heute` schon zugestellt bzw. abgeräumt.
+- Roundup-Probe: schon probe-gebunden (12.10.2026: Stichtage 2099, eigene
+  Probe-Nutzer, Störungs-Vorzustand neutralisiert).
+
 ## Preview sendet nie (E74/E76, 12.10.2026)
 
 Weil die Preview die Cron-Trigger erbt, läuft dort täglich das Roundup. Der
