@@ -32,6 +32,10 @@ export const AKTIONEN = [
   "akteur.anlegen",
   "region.anlegen",
   "projekt.starten",
+  // E78 (lib/region-actions.ts): Projekt archivieren/wiederherstellen — Stufe wie
+  // region.anlegen, weil umkehrbar; geloescht wird nie.
+  "region.archivieren",
+  "region.wiederherstellen",
   // Benutzerverwaltung (benutzer-actions.ts)
   "benutzer.anlegen",
   "benutzer.rolle_setzen",
@@ -121,6 +125,8 @@ export const MATRIX: Record<Aktion, readonly Rolle[]> = {
   "akteur.anlegen": ERFASSEN,
   "region.anlegen": ERFASSEN,
   "projekt.starten": ERFASSEN,
+  "region.archivieren": ERFASSEN,
+  "region.wiederherstellen": ERFASSEN,
   "benutzer.anlegen": VERWALTEN,
   "benutzer.rolle_setzen": VERWALTEN,
   "benutzer.aktiv_setzen": VERWALTEN,

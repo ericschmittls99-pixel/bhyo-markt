@@ -22,6 +22,7 @@ import {
   ladeFormularWerte,
   ladeHistorie,
   ladeAlleVergaben,
+  ohneArchivierteRegionenAusDb,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -60,12 +61,14 @@ function ersterWert(v: string | string[] | undefined): string {
  * gibt `zurueckHref` fuers Schliessen mit.
  */
 export async function RegisterInhalt({
-  sp,
+  sp: spRoh,
   zurueckHref,
 }: {
   sp: SearchParams;
   zurueckHref?: string;
 }) {
+  // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   // E32: `tab=biomasse|output` ist abgeloest — die Stromart heisst ueberall
   // `sicht=feedstock|outputs`. stroeme. zeigt immer genau eine Art, "alle"
   // gibt es hier nicht.
@@ -208,7 +211,7 @@ export async function RegisterInhalt({
         ruecksetzParams={lst.ruecksetzParams}
         bereichKeys={lst.bereichParams}
         zurueckgehalten={lst.zurueckgehalten.map((f) => f.label)}
-        hinweise={nichtBeruecksichtigt.map(nichtBeruecksichtigtText)}
+        hinweise={[...archivHinweise, ...nichtBeruecksichtigt.map(nichtBeruecksichtigtText)]}
         sortKey={sortKey}
         richtung={richtung}
         sortOptionen={sortOptionen}

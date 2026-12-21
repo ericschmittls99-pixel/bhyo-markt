@@ -34,6 +34,8 @@ const ERWARTUNG: Record<Aktion, Record<Rolle, boolean>> = {
   "akteur.anlegen": { betrachter: false, bearbeiter: true, pruefer: true, admin: true },
   "region.anlegen": { betrachter: false, bearbeiter: true, pruefer: true, admin: true },
   "projekt.starten": { betrachter: false, bearbeiter: true, pruefer: true, admin: true },
+  "region.archivieren": { betrachter: false, bearbeiter: true, pruefer: true, admin: true },
+  "region.wiederherstellen": { betrachter: false, bearbeiter: true, pruefer: true, admin: true },
   "benutzer.anlegen": { betrachter: false, bearbeiter: false, pruefer: false, admin: true },
   "benutzer.rolle_setzen": { betrachter: false, bearbeiter: false, pruefer: false, admin: true },
   "benutzer.aktiv_setzen": { betrachter: false, bearbeiter: false, pruefer: false, admin: true },

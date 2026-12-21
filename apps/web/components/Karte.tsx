@@ -11,7 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { farbeFuer, ringFarbeFuer } from "@/lib/farben";
-import type { MapPunkt, RegionGebiet, RegionUmriss } from "@/lib/register";
+import type { MapPunkt, RegionGebiet } from "@/lib/register";
+import type { RegionUmriss } from "@/lib/regionen";
 
 // Keyless OSM-Raster-Style (keine Lizenzkosten, kein API-Key). Fuer das interne
 // Werkzeug mit wenigen Nutzern im Rahmen der OSM-Tile-Nutzungspolicy.

@@ -6344,3 +6344,172 @@ table.st-tabelle tbody tr:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+
+/* E78: Projekte archivieren — planer.-Tabelle (Schalter, Zeilenmenue, Pille,
+   Hinweisleiste), Toast mit „Rückgängig", Region-Popover auf der Karte. */
+.bw-tabellenkopf {
+  margin-bottom: var(--card-title-gap);
+}
+.bw-tabellenkopf .card-title {
+  margin-bottom: 0;
+}
+.bw-schalter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-body-sm);
+  cursor: pointer;
+}
+.bw-schalter:hover {
+  color: var(--text-primary);
+}
+.bw-schalter:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.bw-schalter .toggle {
+  pointer-events: none;
+}
+/* Name einzeilig gekuerzt (voller Name im title), Pille bleibt daneben sichtbar:
+   ein sehr langer Projektname darf Cluster, Lauf-ID, Status und ⋯ nicht aus
+   dem sichtbaren Bereich schieben (Befund Eric, #243). */
+/* Die Grenze gilt fuer Name UND Pille zusammen (Anteil der Tabellenbreite):
+   bei ~800 px Tabelle passen alle Spalten ohne Scrollen, auch mit Pille;
+   schmaler wird nur der Name gekuerzt, die Pille bleibt ganz. */
+.bw-name-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-width: 0;
+  max-width: min(48ch, 26cqi);
+}
+/* Der Name schrumpft nicht hinter die Pille (sonst verdraengt sie ihn bei
+   480 px ganz): ist er laenger als die Zeile, wird er gekuerzt und die Pille
+   bricht in die zweite Zeile; kurze Namen behalten die Pille daneben. */
+.bw-name-text {
+  display: block;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bw-archiv-pill {
+  flex-shrink: 0;
+}
+/* Bei Platzmangel weicht Cluster, die Aktionsspalte nie. */
+.bw-tabelle {
+  container-type: inline-size;
+}
+@container (max-width: 640px) {
+  .bw-tabelle .bw-cluster {
+    display: none;
+  }
+}
+/* Ganz schmal: Aktionen nur als Symbol (Name per aria-label/title), damit die
+   klebende Aktionsspalte schmaler bleibt als der Scrollbereich und ⋯ sichtbar ist. */
+@container (max-width: 480px) {
+  .bw-tabelle .bw-aktion-lbl {
+    display: none;
+  }
+  .bw-tabelle .bw-aktion {
+    padding-inline: 10px;
+  }
+}
+/* Gedimmt wird die Zeile, nicht die Aktion — „Wiederherstellen" bleibt voll lesbar. */
+.einst-inaktiv td.bw-aktionen {
+  opacity: 1;
+}
+/* Aktionsspalte schmal und immer sichtbar: klebt rechts am Scrollbereich, ⋯
+   wird nie abgeschnitten. Hintergrund der Karte, damit gescrollter Inhalt
+   darunter verschwindet. */
+table.register .bw-aktionen {
+  position: sticky;
+  right: 0;
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  background: var(--surface-card);
+}
+table.register tr:hover td.bw-aktionen {
+  background: var(--surface-hover);
+}
+.bw-aktion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bw-aktionen > * + * {
+  margin-left: 6px;
+}
+.bw-menue {
+  min-width: 180px;
+}
+.bw-archiv-hinweis {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+/* Langer Name bricht um (auch ohne Leerzeichen), der Knopf rutscht darunter. */
+.bw-archiv-hinweis > span {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.projekt-archiv-text {
+  overflow-wrap: anywhere;
+}
+.toast-aktion {
+  margin-left: 4px;
+}
+
+.km-region-pop {
+  position: absolute;
+  z-index: 120;
+  display: grid;
+  gap: 8px;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-card);
+  background: var(--glass-fill-strong);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow: var(--shadow-menu);
+  animation: shell-pop var(--duration-slow) var(--ease-spring);
+}
+.km-region-pop-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px -6px 0;
+}
+.km-region-pop-kopf .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+/* Langer Name: umbrechen, hoechstens drei Zeilen, voller Name im title. */
+.km-region-pop-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: 600 14px/1.35 var(--font-sans);
+  color: var(--text-primary);
+}
+.km-region-pop-aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

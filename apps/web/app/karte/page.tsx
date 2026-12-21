@@ -11,6 +11,7 @@ import {
   ladeAlleVergaben,
   ladeErsteAenderung,
   ladeHistorie,
+  ohneArchivierteRegionenAusDb,
   ladeRegionOptionen,
   ladeStroeme,
 } from "@/lib/stroeme";
@@ -36,6 +37,7 @@ import { baeumeAus, hierarchienFuer } from "@/lib/leiste-hierarchien";
 import { withDb } from "@/lib/db";
 import { FUER_MICH_LEER, fuerMichAktiv, reichereFuerMichAn, zeigeFuerMich } from "@/lib/fuer-mich";
 import { ladeBeteiligungen } from "@/lib/fuer-mich-server";
+import { darfRolle } from "@/lib/rechte";
 import { aktuellerZugang } from "@/lib/rechte/wache";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +58,9 @@ export default async function KartePage({
 }: {
   searchParams: Promise<SearchParamsRoh>;
 }) {
-  const sp = await searchParams;
+  const spRoh = await searchParams;
+  // E78: archivierte Regions-IDs wirken nicht, die Leiste benennt sie.
+  const { sp, hinweise: archivHinweise } = await ohneArchivierteRegionenAusDb(spRoh);
   const filter = filterAusSearchParams(sp);
   const sichtRoh = ersterWert(sp.sicht);
   const sicht =
@@ -110,6 +114,7 @@ export default async function KartePage({
     bioErg.nichtBeruecksichtigt,
     outErg.nichtBeruecksichtigt,
   ).map(nichtBeruecksichtigtText);
+  hinweise.unshift(...archivHinweise);
   // E56: benannter Leerzustand auf der Karte (es gibt keine Liste, also als Hinweiszeile).
   if (fuerMich && pool.length === 0) hinweise.unshift(FUER_MICH_LEER);
   const punkte = pool
@@ -258,6 +263,7 @@ export default async function KartePage({
       legendeInitial={ui.legende ?? { offen: true }}
       umrisseInitial={ui.legende?.umrisse ?? true}
       irgendeinFilter={irgendeinFilter}
+      darfArchivieren={darfRolle(zugang, "region.archivieren")}
     />
   );
 }

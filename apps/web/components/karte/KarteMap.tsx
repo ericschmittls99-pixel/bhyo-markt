@@ -139,6 +139,10 @@ export interface KarteSteuerung {
   fitRegion(regionId: string): void;
   zoomIn(): void;
   zoomOut(): void;
+  /** E78: Geo-Punkt → Pixel relativ zur Kartenflaeche (Region-Popover haengt an einem Punkt). */
+  projiziere(lng: number, lat: number): { x: number; y: number } | null;
+  /** E78: bei jeder Kamerabewegung benachrichtigen; liefert die Abmeldung. */
+  beiBewegung(cb: () => void): () => void;
 }
 
 export interface KarteRegion {
@@ -206,7 +210,8 @@ export function KarteMap({
   aktivId: string | null;
   zeichnenAktiv: boolean;
   onPunktKlick: (id: string) => void;
-  onRegionKlick: (id: string) => void;
+  /** E78: mit dem Geo-Punkt des Klicks (Flaeche) bzw. dem Nordpunkt (Tastatur-Anker) — dort haengt das Popover. */
+  onRegionKlick: (id: string, lngLat: [number, number]) => void;
   onAuswahl: (bbox: Bbox, box: PixelBox) => void;
   /** Gewaehlte Box (Spotlight), solange der Zeichnen-Dialog offen ist. */
   auswahlBox: PixelBox | null;
@@ -230,6 +235,9 @@ export function KarteMap({
   // Props in Refs spiegeln, damit die Marker-Neuzeichnung stabil bleibt.
   const zustand = useRef({ punkte, aktivId, onPunktKlick });
   zustand.current = { punkte, aktivId, onPunktKlick };
+  // E78: der Flaechen-Klick wird einmal registriert — der aktuelle Handler kommt aus der Ref.
+  const regionKlickRef = useRef(onRegionKlick);
+  regionKlickRef.current = onRegionKlick;
 
   useEffect(() => {
     let map: MlMap | null = null;
@@ -318,6 +326,22 @@ export function KarteMap({
         },
         zoomIn: () => mapRef.current?.zoomIn(),
         zoomOut: () => mapRef.current?.zoomOut(),
+        projiziere: (lng, lat) => {
+          const m = mapRef.current;
+          if (!m) return null;
+          const p = m.project([lng, lat]);
+          return { x: p.x, y: p.y };
+        },
+        beiBewegung: (cb) => {
+          const m = mapRef.current;
+          if (!m) return () => {};
+          m.on("move", cb);
+          m.on("resize", cb);
+          return () => {
+            m.off("move", cb);
+            m.off("resize", cb);
+          };
+        },
       };
     })();
     return () => {
@@ -617,7 +641,14 @@ export function KarteMap({
       const verstecke = () => tip.classList.remove("is-open");
       map.on("mousemove", "km-regionen-fill", zeige);
       map.on("mouseleave", "km-regionen-fill", verstecke);
-      map.on("click", "km-regionen-fill", zeige);
+      // E78: Klick auf die Flaeche zoomt (wie der Anker) und oeffnet das
+      // Region-Popover am Klickpunkt; der Hover-Tip weicht ihm.
+      map.on("click", "km-regionen-fill", (e) => {
+        const f = e.features?.[0] as { properties?: { id?: string } } | undefined;
+        if (!f?.properties?.id) return;
+        verstecke();
+        regionKlickRef.current(f.properties.id, [e.lngLat.lng, e.lngLat.lat]);
+      });
       map.on("click", (e) => {
         if (!map.queryRenderedFeatures(e.point, { layers: ["km-regionen-fill"] }).length) verstecke();
       });
@@ -640,20 +671,21 @@ export function KarteMap({
         // Hinter die Strom-Marker (Karten-Review 22.09.2026).
         el.style.zIndex = "1";
         el.append(machePopover(r.name, [`${r.anzahl} Ströme`]));
+        const nord: [number, number] = [(b.getWest() + b.getEast()) / 2, b.getNorth()];
         el.addEventListener("click", (e) => {
           e.stopPropagation();
-          onRegionKlick(r.id);
+          regionKlickRef.current(r.id, nord);
         });
         labelsRef.current.push(
           new ml.Marker({ element: el, anchor: "bottom" })
-            .setLngLat([(b.getWest() + b.getEast()) / 2, b.getNorth()])
+            .setLngLat(nord)
             .addTo(map),
         );
         // Nach addTo: MapLibre setzt sonst sein eigenes aria-label „Map marker".
         el.setAttribute("aria-label", `Region ${r.name}, ${r.anzahl} Ströme — hineinzoomen`);
       }
     });
-  }, [regionen, umrisseAn, ready, onRegionKlick]);
+  }, [regionen, umrisseAn, ready]);
 
   // --- Zeichnen (Rechteck) ---------------------------------------------------
   function rel(e: React.MouseEvent) {

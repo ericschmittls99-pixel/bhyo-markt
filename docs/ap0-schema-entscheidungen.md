@@ -2673,3 +2673,50 @@ Zeile), jede Änderung protokolliert (`geaendert`, Entität `benutzer`, nie das
 Bild). Migration 0060 additiv: `benutzer.bild_key text`,
 `benutzer.bild_geaendert_am timestamptz`. Nicht enthalten: Abmelden (bleibt
 Platzhalter bis zum Log-in-Paket), Bild in Export/Mail (bewusst nicht).
+
+## 52. E78 Projekte archivieren statt löschen (Eric, 21.12.2026)
+
+**Entschieden (Eric 21.12.2026):** Ein Projekt (eine Fokusregion) lässt sich
+aus der Übersicht entfernen, ohne Daten zu verlieren — es wird **archiviert,
+nie gelöscht**. Echtes Löschen scheidet aus: `analyse_lauf`,
+`akteur_interesse` und `region.bereitschaft_beleg_id` hängen per FK an der
+Region, und eingefrorene Läufe müssen reproduzierbar bleiben.
+
+**Daten (Migration 0061, additiv):** `region.archiviert_am timestamptz NULL`
+(NULL = aktiv). Wer und wann stehen nur im Protokoll (E23), keine
+`archiviert_von`-Spalte. Ereignisarten `region_archiviert` („Projekt
+archiviert") und `region_wiederhergestellt` („Projekt wiederhergestellt").
+Ströme, Belege, Läufe und Interessen bleiben unverändert; die Zugehörigkeit
+der Ströme ist räumlich (ST_Contains) und bleibt es.
+
+**Rechte:** Aktionen `region.archivieren` und `region.wiederherstellen`,
+Stufe wie `region.anlegen` (bearbeiter, pruefer, admin), weil umkehrbar.
+Schreibweg `lib/region-schreibweg.ts` in einer Transaktion: `darf` →
+Zeilensperre (`FOR UPDATE`) → Update → `protokolliere(tx)`. `projekt.starten`
+auf einer archivierten Region weist der Server ab (409; die Prüfung liest
+die Region mit `FOR SHARE` in der Transaktion des Starts).
+
+**Lesepfade:** eine Bedingung `regionAktiv()` in `lib/regionen.ts`; die
+Leser dort nehmen die Verbindung entgegen, damit die Wegwerf-DB-Probe
+(`scripts/region-archiv-probe.ts`) genau sie ausführt. Standardmäßig ohne
+Archivierte: Sidebar planer. und Regionsfilter/Export/Karten-Suche
+(`ladeRegionOptionen` — ersetzt das doppelte `listRegionen`), Karten-Umrisse
+und Zeichnen-Karte (`listRegionGebiete`), planer. (`listFokusregionen`,
+`mitArchivierten` nur mit Schalter oder alter URL). Eine gemerkte
+`?region=<archiviert>` wirkt in stroeme., karte., auswertung., akteure. und
+im Export nicht und wird als Leistenhinweis benannt
+(`ohneArchivierteRegionen`). Bewusst ungefiltert: die räumliche
+Zugehörigkeit am Strom (`regionIdsAm`/`regionNamenAm` — der Name trägt
+„(archiviert)", wie der deaktivierte Sektor), der Sitz-in-Region am Akteur
+(nur Filter, der die archivierte ID nicht mehr erhält), der
+Beleg-Abweichungsbericht (`packages/db/src/beleg-abweichung.ts`, bestehender
+Belegbezug), die Zählungen in `lib/dubletten.ts` und den Backup-/Restore-
+Zählungen. Eine Anzeige von Akteur-Interessen gibt es in der App nicht.
+
+**Oberfläche:** planer.-Tabelle mit Zeilenmenü „Archivieren", Schalter
+„Archivierte anzeigen" (URL `archivierte=1`), archivierte Zeilen gedimmt mit
+Pille „archiviert" und „Wiederherstellen"; alte URL `?region=<archiviert>`
+zeigt das Projekt mit Hinweisleiste und „Wiederherstellen". karte.: Klick auf
+einen Umriss zoomt wie bisher und öffnet ein Glas-Popover (Name, „Im planer.
+öffnen", ab bearbeiter „Archivieren"). Bestätigung im `modal`-Muster, danach
+Toast „Projekt archiviert" mit „Rückgängig".

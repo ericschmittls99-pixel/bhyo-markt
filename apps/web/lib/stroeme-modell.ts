@@ -909,5 +909,54 @@ export function filterAusSearchParams(sp: SearchParamsRoh): StroemeFilter {
   return f;
 }
 
+/**
+ * E78: Eine gemerkte Regions-ID (alte URL, Lesezeichen, von einer anderen
+ * Ansicht mitgetragen), deren Projekt archiviert ist, wirkt nicht — sie wird
+ * vor dem Filtern entfernt und als Hinweiszeile benannt (wie die uebrigen
+ * Filterhinweise der Leiste). Unbekannte IDs bleiben unberuehrt: Sie treffen
+ * schlicht keinen Strom, wie bisher. Angewendet an der Eingangsgrenze (rohe
+ * searchParams), damit stroeme., karte., auswertung., akteure. und der Export
+ * dieselbe Regel haben.
+ */
+export function ohneArchivierteRegionen<T extends SearchParamsRoh>(
+  sp: T,
+  archivierte: readonly { id: string; name: string }[],
+): { sp: T; hinweise: string[] } {
+  const roh = sp.region;
+  if (roh == null || !archivierte.length) return { sp, hinweise: [] };
+  const namen = new Map(archivierte.map((r) => [r.id, r.name]));
+  // Review #243: JEDEN Wert pruefen (wiederholter Schluessel ?region=a&region=b,
+  // Leerzeichen nach dem Komma) und die Form erhalten — jede Ansicht liest
+  // danach mit ihrem eigenen Parser (stroeme.: erster Wert; akteure.: alle,
+  // getrimmt). So wirkt eine archivierte ID nirgends, und eine aktive in einem
+  // spaeteren Wert geht nicht verloren.
+  const raus: string[] = [];
+  const bereinige = (wert: string) =>
+    wert
+      .split(",")
+      .filter((teil) => {
+        const id = teil.trim();
+        if (!namen.has(id)) return true;
+        if (!raus.includes(id)) raus.push(id);
+        return false;
+      })
+      .join(",");
+  const werte = (Array.isArray(roh) ? roh : [roh]).map(bereinige);
+  if (!raus.length) return { sp, hinweise: [] };
+  const uebrig = werte.filter((w) => w.split(",").some((t) => t.trim()));
+  const neu: SearchParamsRoh = { ...sp };
+  if (!uebrig.length) delete neu.region;
+  else neu.region = Array.isArray(roh) ? uebrig : uebrig[0]!;
+  return {
+    sp: neu as T,
+    hinweise: raus.map((id) => archivRegionHinweis(namen.get(id)!)),
+  };
+}
+
+/** Wortlaut an einer Stelle: „Region „Kraichgau“ ist archiviert — Filter nicht angewendet". */
+export function archivRegionHinweis(name: string): string {
+  return `Region „${name}“ ist archiviert — Filter nicht angewendet`;
+}
+
 // GETEILTE_FILTER_PARAMS ist mit E32 entfallen — die Parameterliste leitet
 // sich aus dem Filtermodell ab (FILTER_PARAMS in lib/filter-modell.ts).

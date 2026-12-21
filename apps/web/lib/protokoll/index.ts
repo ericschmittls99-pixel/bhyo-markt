@@ -109,6 +109,9 @@ export const STANDARDTEXT: Record<Exclude<EreignisArt, "altbestand">, string> = 
   region_angelegt: "Region angelegt",
   akteur_angelegt: "Akteur angelegt",
   projekt_angelegt: "Projekt gestartet",
+  // E78: umkehrbar — Wer/Wann steht nur hier, keine archiviert_von-Spalte.
+  region_archiviert: "Projekt archiviert",
+  region_wiederhergestellt: "Projekt wiederhergestellt",
   // AP2.7 PR a (E67): ohne Namen — nur dass die Quelle Ansprechpartner enthielt.
   kontaktdaten_uebersprungen: "Quelle enthielt Ansprechpartner, nicht übernommen",
   // AP2.6 PR a (E71): Kommentare — nur das Ereignis, der Text lebt in kommentar.
