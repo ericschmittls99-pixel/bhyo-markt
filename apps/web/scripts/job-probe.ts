@@ -19,6 +19,11 @@
  *     Aenderung am Beleg ihres Akteurs (Protokoll) erledigt den Hinweis;
  *     eine junge Person bekommt nichts.
  *
+ * Betrieb 21.12.2026: Jeder Fall an einem anderen Stichtag als ein Vollauf
+ * davor prueft den Probe-Strom, nicht die globalen Zaehler (job-probe-faelle.ts);
+ * ein fremder Fixture-Strom mit Frist im Fenster von heute + 4 haelt das in
+ * jedem Lauf scharf, unabhaengig vom Datum und vom Preview-Bestand.
+ *
  * Laeuft mit tsx (Pfadalias @/ wird nicht gebraucht: relative Importe).
  */
 import { createSql } from "@bhyo/db";
@@ -27,6 +32,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import { stelleVerifikationsHinweiseZu } from "../lib/inbox/hinweise";
+import { fall2SpaetererStichtag, keinNeuerHinweis } from "./job-probe-faelle";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -64,6 +70,20 @@ async function main() {
         throw new Error(ROLLBACK);
       }
       const p1 = pruefer[0]!.id;
+      // Betrieb 21.12.2026: fremder Strom mit Frist im Fenster des spaeteren Stichtags,
+      // VOR dem Vorlauf angelegt: an `heute` noch gueltig (verifiziert_bis > heute + Vorlauf),
+      // an heute + 4 „laeuft bald ab" — er liefert in Fall 2 sicher einen fremden
+      // Vorab-Hinweis. Rot 21.12.2026 (Lauf 50819009549) kam von genau solchen Stroemen.
+      const [fremd] = (await tx.execute<{ id: string }>(sql`select id from biomassestrom where id <> ${strom.id} order by created_at limit 1`)) as unknown as { id: string }[];
+      if (fremd) {
+        const [vl] = (await tx.execute<{ tage: number }>(sql`select parameter_wert('verifikation.vorlauf_tage', ${heute}::date)::int as tage`)) as unknown as { tage: number }[];
+        const [fb] = (await tx.execute<{ id: string }>(sql`
+          insert into beleg (typ, metadata, gueltig_bis, datei_key, link_url, erstellt_am)
+          values ('vertrag', '{"quellenangabe": "Job-Probe fremd"}'::jsonb, (${heute}::date + ${Number(vl!.tage) + 2}), 'belege/preview/job-probe-fremd.pdf', null, now())
+          returning id`)) as unknown as { id: string }[];
+        await tx.execute(sql`update biomassestrom set status = 'geprueft', beleg_id = ${fb!.id} where id = ${fremd.id}`);
+        await tx.execute(sql`insert into aenderung (entitaet_typ, entitaet_id, text, art, benutzer_id) values ('biomassestrom', ${fremd.id}, 'Job-Probe fremd', 'geprueft', ${p1})`);
+      }
       // Alle vorhandenen Hinweise und Pruef-Ereignisse zu diesem Strom beiseite (zurueckgerollt).
       // Vorlauf (04.10.2026): Den Bestand der Preview einmal zustellen, damit die Zaehler
       // der Proben nur den Probe-Strom zeigen — sonst ist die Probe rot, sobald die
@@ -95,21 +115,19 @@ async function main() {
 
       // 2. Nachholen: Stichtag heute + 4 (gueltig_bis ueberschritten) → Ablauf-Hinweis, Vorab erledigt.
       // Der Vorlauf oben gilt nur fuer `heute`: Bestands-Stroeme, deren Frist zwischen heute
-      // und heute + 4 endet, laufen hier ebenfalls ab und zaehlen in lauf3 mit (Rot 07.10.2026,
-      // 00:15 Berlin: 9 statt 1, sobald der Kalendertag wechselte). Deshalb werden die Zaehler
-      // nur als Untergrenze geprueft; was genau geschah, belegt der Probe-Strom selbst (nach3).
+      // und heute + 4 endet, laufen hier ebenfalls ab (Rot 07.10.2026, 9 statt 1), und solche,
+      // deren Frist in den Vorlauf ab heute + 4 faellt, bekommen neue Vorab-Hinweise (Rot
+      // 21.12.2026, laeuftAb 16 statt 0). Was genau geschah, belegt nur der Probe-Strom (nach3);
+      // die Zaehler sind Untergrenzen. „2 fremd" zeigt, dass der Fixture-Strom gegriffen hat.
       const [spaeter] = (await tx.execute<{ t: string }>(sql`select (${heute}::date + 4)::text as t`)) as unknown as { t: string }[];
       const lauf3 = await stelleVerifikationsHinweiseZu(tx, spaeter!.t);
       const nach3 = await zaehle();
       pruefe(
-        "2 spaeterer Stichtag: Ablauf-Hinweis neu, Vorab-Hinweis erledigt, gleiches Bezugsdatum",
-        lauf3.abgelaufen >= 1 && lauf3.laeuftAb === 0 && lauf3.vorabErledigt >= 1 &&
-          nach3.length === 2 &&
-          nach3.some((z) => z.typ === "verifikation_abgelaufen" && z.zustand === "offen" && z.empfaenger_id === p1) &&
-          nach3.some((z) => z.typ === "verifikation_laeuft_ab" && z.zustand === "erledigt" && z.empfaenger_id === p1) &&
-          new Set(nach3.map((z) => z.bezugsdatum)).size === 1,
+        "2 spaeterer Stichtag: Ablauf-Hinweis neu, Vorab-Hinweis erledigt, gleiches Bezugsdatum, kein Vorab-Hinweis am Probe-Strom",
+        fall2SpaetererStichtag(lauf3, nach3, p1),
         { lauf3, nach3 },
       );
+      if (fremd) pruefe("2 fremd: Fixture-Strom im Fenster liefert einen fremden Vorab-Hinweis", lauf3.laeuftAb >= 1, { laeuftAb: lauf3.laeuftAb });
       const lauf4 = await stelleVerifikationsHinweiseZu(tx, spaeter!.t);
       pruefe("2b erneut am spaeteren Stichtag: nichts", lauf4.abgelaufen === 0 && lauf4.laeuftAb === 0 && lauf4.vorabErledigt === 0, lauf4);
 
@@ -130,12 +148,16 @@ async function main() {
       }
 
       // 4. D3: markiert → nichts; ohne Beleg → nichts (jeweils neues Bezugsdatum, damit die Idempotenz nicht verdeckt).
+      // Probe-gebunden (21.12.2026): ohne Fall 3 (ein Pruefer) waere 4a der erste Lauf an
+      // `heute` nach dem spaeteren Stichtag und zaehlte den Bestand global mit.
       await tx.execute(sql`update beleg set gueltig_bis = (${heute}::date - 2), abgelaufen_am = ${heute}::date where id = ${beleg!.id}`);
+      const vor6 = await zaehle();
       const lauf6 = await stelleVerifikationsHinweiseZu(tx, heute);
-      pruefe("4a als abgelaufen markiert: kein Hinweis", lauf6.abgelaufen === 0 && lauf6.laeuftAb === 0, lauf6);
+      pruefe("4a als abgelaufen markiert: kein Hinweis am Probe-Strom", keinNeuerHinweis(vor6, await zaehle()), lauf6);
       await tx.execute(sql`update biomassestrom set beleg_id = null where id = ${strom.id}`);
+      const vor7 = await zaehle();
       const lauf7 = await stelleVerifikationsHinweiseZu(tx, heute);
-      pruefe("4b ohne Beleg: kein Hinweis", lauf7.abgelaufen === 0 && lauf7.laeuftAb === 0, lauf7);
+      pruefe("4b ohne Beleg: kein Hinweis am Probe-Strom", keinNeuerHinweis(vor7, await zaehle()), lauf7);
 
       // 5. AP2.5 (E66): Verwaist-Hinweis an die Admins — alt → Hinweis, jung → nichts, Strom → erledigt.
       const admins = (await tx.execute<{ id: string }>(sql`select id from benutzer where aktiv and rolle = 'admin'`)) as unknown as { id: string }[];
