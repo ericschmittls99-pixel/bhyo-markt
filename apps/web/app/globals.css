@@ -6386,13 +6386,17 @@ table.st-tabelle tbody tr:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 4px;
   min-width: 0;
   max-width: min(48ch, 26cqi);
 }
+/* Mindestbreite, damit die Pille den Namen nie ganz verdraengt — reicht der
+   Platz nicht, bricht die Pille in die zweite Zeile (480 px, Seitenleiste zu). */
 .bw-name-text {
   display: block;
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: min(10ch, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
